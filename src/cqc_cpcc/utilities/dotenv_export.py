@@ -6,8 +6,8 @@ and the login failed. This module reads the file with python-dotenv, which keeps
 bare ``$`` as a character, and quotes each value with :func:`shlex.quote` so that
 ``eval`` in the shell sets it exactly.
 
-python-dotenv still expands ``${NAME}`` in unquoted and double-quoted values; a
-single-quoted value is always taken literally.
+Interpolation is off: ``${NAME}`` is kept as written too, in single, double or no
+quotes. (python-dotenv's default would expand it, even inside single quotes.)
 
 Usage (what ``run.sh`` does)::
 
@@ -23,7 +23,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-_SHELL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_SHELL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def shell_exports(path: str | Path) -> str:
@@ -33,8 +33,8 @@ def shell_exports(path: str | Path) -> str:
     skipped. Nothing is printed for a missing file.
     """
     lines = []
-    for name, value in dotenv_values(path).items():
-        if value is None or not _SHELL_NAME.match(name):
+    for name, value in dotenv_values(path, interpolate=False).items():
+        if value is None or not _SHELL_NAME.fullmatch(name):
             continue
         lines.append(f"export {name}={shlex.quote(value)}")
     return "\n".join(lines)

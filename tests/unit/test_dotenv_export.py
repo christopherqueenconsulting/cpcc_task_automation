@@ -20,6 +20,9 @@ TRICKY = {
     "SINGLE": "x$y'z",
     "SPACES": "two  words $HOME",
     "BACKTICK": "a`whoami`b",
+    "BRACED_DOUBLE": "ab${HOME}cd",
+    "BRACED_SINGLE": "ab${HOME}cd",
+    "BRACED_BARE": "ab${HOME}cd",
 }
 
 ENV_TEXT = (
@@ -28,6 +31,9 @@ ENV_TEXT = (
     "SINGLE='x$y\\'z'\n"
     'SPACES="two  words $HOME"\n'
     'BACKTICK="a`whoami`b"\n'
+    'BRACED_DOUBLE="ab${HOME}cd"\n'
+    "BRACED_SINGLE='ab${HOME}cd'\n"
+    "BRACED_BARE=ab${HOME}cd\n"
     "export EXPORTED=plain\n"
     "NO_VALUE\n"
 )
