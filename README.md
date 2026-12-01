@@ -51,7 +51,7 @@ It is a personal tool, built and used against my own courses. I have not measure
 ```bash
 ./run.sh
 ```
-Follow the prompts to choose between Streamlit UI or CLI mode. The launcher sources `.env` if present and uses `dialog` for the menu when it is installed.
+Follow the prompts to choose between Streamlit UI or CLI mode. The launcher loads `.env` if present (values are taken literally, so a `$` in a password is kept; see `src/cqc_cpcc/utilities/dotenv_export.py`) and uses `dialog` for the menu when it is installed.
 
 #### Option 2: Streamlit UI
 ```bash

@@ -13,6 +13,7 @@ packages = [
 python = ">=3.12,<4.0"
 selenium = "^4"
 webdriver-manager = "^4"
+python-dotenv = "^1"  # run.sh loads .env through cqc_cpcc.utilities.dotenv_export
 bs4 = "^0"
 pandas = ">=2,<4"
 dateparser = "^1"
