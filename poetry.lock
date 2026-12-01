@@ -4233,4 +4233,4 @@ telemetry = ["posthog"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4.0"
-content-hash = "751732d06483deaaaa161a9d1b523c1fc8ce3f2ea28af1a5cfe712beaf200906"
+content-hash = "a6dd6c33b6bfca9a0db0d69769241b0cfa8f8524a1ca58857830527a008b0166"

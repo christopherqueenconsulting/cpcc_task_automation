@@ -30,12 +30,17 @@ prompt_to_stop_docker_container() {
 
 # Check if the .env file exists
 if [ -f .env ]; then
-    # Automatically export all variables
-    set -a
-    # Source the .env file
-    source .env
-    # Disable automatic export
-    set +a
+    # Export every .env value literally. Do not `source .env`: bash expands "$name"
+    # inside double quotes, so INSTRUCTOR_PASS="ab$cd" would reach the app as "ab"
+    # and the BrightSpace/MyColleges login would fail.
+    if env_exports="$(poetry run python -m cqc_cpcc.utilities.dotenv_export .env)"; then
+        eval "$env_exports"
+    else
+        tput setaf 3
+        echo "Warning: could not read .env (run 'poetry install'). Enter keys on the Settings page."
+        tput sgr0
+    fi
+    unset env_exports
 fi
 
 # Define the options
