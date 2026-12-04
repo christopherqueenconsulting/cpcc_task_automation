@@ -1,6 +1,6 @@
 # Prompt eval: record and replay for response-side changes (issue #406)
 
-Status: steps 1 to 3 and 5 are in (tools and docs). S4 (workflow wiring, the owner's merge) merged in #553 and is off by default (the repository variable `PROMPT_EVAL_REPLAY` is unset).
+Status: steps 1 to 3 and 5 are in (tools and docs). S4 (workflow wiring, the owner's merge) merged in #553 and is on in `report` mode since 2026-12-04 (repository variable `PROMPT_EVAL_REPLAY=report`; unset = off).
 
 ## Problem
 
@@ -131,7 +131,7 @@ Each step is sized for one 20-minute run.
   that already holds answers, so a store only ever holds one run. Unit tests use synthetic stores and a
   fake `prompt_eval.run`; nothing calls a model or reads a key.
 - [x] **S4, workflow wiring (the owner's merge, merged in #553):** `.github/workflows/prompt-eval.yml`, behind the repository
-  variable `PROMPT_EVAL_REPLAY` (unset = off, `report`, `on`). Off until the variable is set. A `record-raw` job on master pushes
+  variable `PROMPT_EVAL_REPLAY` (unset = off, `report`, `on`). Off unless the variable is set (`report` since 2026-12-04). A `record-raw` job on master pushes
   records each suite the push runs once more (no judges, one store per suite, `pii_guard` scan, size cap, artifact
   `prompt-eval-raw-<run id>`); `detect` replays a request-identical PR on the newest record that is in the base's
   history; the `report` job prints fixed words from `replay-summary.json`; with `on` anything but `identical` on
@@ -144,5 +144,4 @@ Each step is sized for one 20-minute run.
   and not wired.
 
 S4 changed `.github/workflows` (a protected path) and was the owner's merge (#553). S1 to S3 and S5 landed in
-#548. Issue #406 closes with this note. Still open for the owner, not blocking: set `PROMPT_EVAL_REPLAY` to `report`, then
-measure the first `prompt-eval-raw-<run id>` artifact and replace the placeholder `MAX_KB`.
+#548. Issue #406 closes with this note. `PROMPT_EVAL_REPLAY` was set to `report` on 2026-12-04. Still open for the owner, not blocking: measure the first `prompt-eval-raw-<run id>` artifact and replace the placeholder `MAX_KB`.
