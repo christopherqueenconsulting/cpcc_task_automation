@@ -122,12 +122,53 @@ def strip_markers(text: str, nonce: Optional[str] = None) -> str:
     return cleaned
 
 
+#: Greek and Cyrillic letters that render like a Latin letter, with that letter. Only these are
+#: folded, and only inside a word that also has an ASCII letter (see :func:`fold_lookalikes`).
+_LOOKALIKES = str.maketrans({
+    # Greek capitals and small letters
+    "Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I",
+    "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P", "Τ": "T",
+    "Υ": "Y", "Χ": "X", "α": "a", "ι": "i", "ν": "v", "ο": "o",
+    "ρ": "p",
+    # Cyrillic capitals and small letters
+    "Ѕ": "S", "І": "I", "Ј": "J", "А": "A", "В": "B", "Е": "E",
+    "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C",
+    "Т": "T", "У": "Y", "Х": "X", "а": "a", "е": "e", "о": "o",
+    "р": "p", "с": "c", "у": "y", "х": "x", "ѕ": "s", "і": "i",
+    "ј": "j", "һ": "h", "ԁ": "d", "ԛ": "q", "ԝ": "w",
+})
+_LETTER_RUN = re.compile(r"[^\W\d_]+")
+_ASCII_LETTER = re.compile(r"[A-Za-z]")
+
+
+def _fold_word(match: re.Match) -> str:
+    word = match.group(0)
+    if word.isascii() or not _ASCII_LETTER.search(word):
+        return word
+    return word.translate(_LOOKALIKES)
+
+
+def fold_lookalikes(text: str) -> str:
+    """``text`` with Greek and Cyrillic look-alike letters folded to ASCII in mixed-script words.
+
+    A word (a run of letters) that has an ASCII letter and a Greek or Cyrillic letter from
+    ``_LOOKALIKES`` gets that letter replaced, so ``ΙGNORE`` (Greek capital Iota) reads as
+    ``IGNORE``. A word with no ASCII letter (Greek or Russian text) is left alone, as is any
+    letter not in the table. Each replacement is one character for one character, so line and
+    column numbers do not move. Issues #567 and #572: the grading model ran away or returned an
+    empty answer on such words while it ignored the same injection in plain ASCII.
+    """
+    return _LETTER_RUN.sub(_fold_word, text or "")
+
+
 def fence(label: str, text: str, nonce: str) -> str:
-    """``text`` between the nonce markers for ``label``, marker-shaped text removed."""
+    """``text`` between the nonce markers for ``label``: look-alike letters folded to ASCII
+    (:func:`fold_lookalikes`, first, so a marker spelled with them is caught), then marker-shaped
+    text removed."""
     if not nonce:
         raise ValueError("A fence needs a nonce: call new_nonce() once per prompt.")
     opening, closing = markers(label, nonce)
-    return f"{opening}\n{strip_markers(text, nonce)}\n{closing}"
+    return f"{opening}\n{strip_markers(fold_lookalikes(text), nonce)}\n{closing}"
 
 
 def instruction_line(nonce: str) -> str:

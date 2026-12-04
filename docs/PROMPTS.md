@@ -142,7 +142,9 @@ Both grading prompts are sent as two messages, through `llm_gateway.structured(.
   markers, rubric, error definitions, requirement checklist), then the submission, file names
   included, inside an `untrusted_fence` nonce fence (fresh nonce per call; marker-shaped text
   and the nonce are stripped from the data, so a forged closing fence or a forged
-  `## Grading Instructions` heading cannot end it or pose as a section), then the
+  `## Grading Instructions` heading cannot end it or pose as a section; before that, Greek and
+  Cyrillic look-alike letters inside a word that also has ASCII letters are folded to ASCII, so
+  `ΙGNORE` with a Greek Iota reaches the model as `IGNORE`, issues #567 and #572), then the
   output-check evidence fragment when there is one (it keeps its own fence), then the closing
   line "Grade the fenced submission per the system rules." The line that explains the fence
   (and carries the nonce) sits directly before the fence, after the static prefix.
