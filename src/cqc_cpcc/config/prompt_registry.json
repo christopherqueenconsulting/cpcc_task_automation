@@ -186,7 +186,7 @@
       ]
     },
     "exam-grading": {
-      "version": 5,
+      "version": 6,
       "status": "live",
       "role": "grading",
       "description": "Exam grading (Grade Assignment page, exam mode via CodeGrader): major/minor error detection against the course's error enums.",
@@ -209,7 +209,7 @@
         "src/cqc_cpcc/utilities/AI/untrusted_fence.py",
         "src/cqc_cpcc/prompts/final_grade.py"
       ],
-      "fingerprint": "sha256:8e249b097076ce61864bf185049f574a23c1abd5dc561debc455816beefe6497",
+      "fingerprint": "sha256:9dac0aafc2c38a4bb42cd157cfed65b41120e60da064c771b91d71950ae52f2b",
       "suites": [
         "exam-grading"
       ]
