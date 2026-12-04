@@ -51,5 +51,5 @@ def test_the_pre_grading_feedback_prompt_is_unchanged():
 @pytest.mark.unit
 def test_graded_prompt_versions_were_bumped_for_the_rule():
     assert prompt_tag("rubric-grading") == "rubric-grading@5"
-    assert prompt_tag("exam-grading") == "exam-grading@4"
+    assert prompt_tag("exam-grading") == "exam-grading@5"  # v5 (2026-12-04): submission injection rule
     assert prompt_tag("flowgorithm-grade") == "flowgorithm-grade@4"
