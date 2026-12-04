@@ -556,7 +556,7 @@ def test_the_grading_prompt_and_the_answer_schema_are_pinned_since_the_system_us
     assert "possible overlap" not in prompt.lower()
 
 
-PINNED_GRADING_PROMPT_SHA256 = "b73def51d550b8c087404c7fa94bb454056dbb5944d698143cf3d998a206f076"
+PINNED_GRADING_PROMPT_SHA256 = "a3a62b2ffe721baed85adc01036e769cc71f9689bb1d0c4712b1f16b1de50825"
 
 
 # --------------------------------------------------------------------------- offline gate script

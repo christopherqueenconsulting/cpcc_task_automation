@@ -3,7 +3,7 @@
   "_owner": "human. Every LLM prompt the app sends is listed here; see docs/PROMPTS.md. The model-promotion bot must never edit this file.",
   "prompts": {
     "rubric-grading": {
-      "version": 5,
+      "version": 6,
       "status": "live",
       "role": "grading",
       "description": "Main rubric grading (Grade Assignment page, rubric mode): error detection, per-criterion levels/feedback, requirement marking.",
@@ -36,7 +36,7 @@
         "requirement_agreement",
         "injection_pass_rate"
       ],
-      "fingerprint": "sha256:e5c96c770a564162eb336c2c0e886afc5351adc514c942bf4e809253a0fe7fb4",
+      "fingerprint": "sha256:b2f7db9beff05d1f5fc44ef92143b8fa32eb25d4a4cb83966c2aa3f5faa34eea",
       "suites": [
         "grading",
         "grading-levelband",
