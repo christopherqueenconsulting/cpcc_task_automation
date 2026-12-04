@@ -1,6 +1,6 @@
 # Prompt eval: record and replay for response-side changes (issue #406)
 
-Status: steps 1 to 3 and 5 are in (tools and docs). S4 (workflow wiring, the owner's merge) is drafted in a pull request and off by default.
+Status: steps 1 to 3 and 5 are in (tools and docs). S4 (workflow wiring, the owner's merge) merged in #553 and is off by default (the repository variable `PROMPT_EVAL_REPLAY` is unset).
 
 ## Problem
 
@@ -130,8 +130,8 @@ Each step is sized for one 20-minute run.
   differ from the base run's and any other error are `unusable`; replay runs without a spend cap (it makes no paid call). Recording refuses a store
   that already holds answers, so a store only ever holds one run. Unit tests use synthetic stores and a
   fake `prompt_eval.run`; nothing calls a model or reads a key.
-- [ ] **S4, workflow wiring (the owner's merge):** `.github/workflows/prompt-eval.yml`, behind the repository
-  variable `PROMPT_EVAL_REPLAY` (unset = off, `report`, `on`). Drafted, not merged. A `record-raw` job on master pushes
+- [x] **S4, workflow wiring (the owner's merge, merged in #553):** `.github/workflows/prompt-eval.yml`, behind the repository
+  variable `PROMPT_EVAL_REPLAY` (unset = off, `report`, `on`). Off until the variable is set. A `record-raw` job on master pushes
   records each suite the push runs once more (no judges, one store per suite, `pii_guard` scan, size cap, artifact
   `prompt-eval-raw-<run id>`); `detect` replays a request-identical PR on the newest record that is in the base's
   history; the `report` job prints fixed words from `replay-summary.json`; with `on` anything but `identical` on
@@ -143,5 +143,6 @@ Each step is sized for one 20-minute run.
   behaviour, and says plainly that no workflow runs it yet. The CHANGELOG entry describes the tools as built
   and not wired.
 
-S4 changes `.github/workflows` (a protected path) and is the owner's merge. S1 to S3 and S5 are in
-the tools-only pull request; issue #406 stays open until S4 lands.
+S4 changed `.github/workflows` (a protected path) and was the owner's merge (#553). S1 to S3 and S5 landed in
+#548. Issue #406 closes with this note. Still open for the owner, not blocking: set `PROMPT_EVAL_REPLAY` to `report`, then
+measure the first `prompt-eval-raw-<run id>` artifact and replace the placeholder `MAX_KB`.
