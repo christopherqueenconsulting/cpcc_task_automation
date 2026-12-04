@@ -158,6 +158,7 @@ class TestCorrelationIDPropagation:
     
     async def test_transport_error_includes_correlation_id(self, mocker):
         """Transport error should include correlation_id."""
+        import httpx
         from openai import APITimeoutError
         
         mocker.patch('cqc_cpcc.utilities.AI.openai_client.OPENAI_API_KEY', 'test-key')
@@ -165,7 +166,7 @@ class TestCorrelationIDPropagation:
         mocker.patch('cqc_cpcc.utilities.AI.openai_debug.CQC_OPENAI_DEBUG', True)
         
         mock_client = AsyncMock()
-        mock_client.chat.completions.create.side_effect = APITimeoutError("Timeout")
+        mock_client.chat.completions.create.side_effect = APITimeoutError(request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"))
         
         mocker.patch('cqc_cpcc.utilities.AI.openai_client.get_client', return_value=mock_client)
         mocker.patch('cqc_cpcc.utilities.AI.openai_debug.record_request')

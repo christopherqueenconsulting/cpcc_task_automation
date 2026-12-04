@@ -208,6 +208,7 @@ class TestEmptyResponseRetry:
     
     async def test_attempt_count_tracked_in_transport_errors(self, mocker):
         """Transport errors should track attempt count."""
+        import httpx
         from openai import APITimeoutError
         
         # Mock asyncio.sleep to speed up test
@@ -217,7 +218,7 @@ class TestEmptyResponseRetry:
         
         # Simulate timeout on all attempts
         mock_client.chat.completions.create = AsyncMock(
-            side_effect=APITimeoutError("Request timed out")
+            side_effect=APITimeoutError(request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"))
         )
         mocker.patch('cqc_cpcc.utilities.AI.openai_client.get_client', return_value=mock_client)
         

@@ -319,12 +319,13 @@ class TestGetStructuredCompletionRetry:
     
     async def test_timeout_error_retries_and_succeeds(self, mocker):
         """Should retry on timeout and eventually succeed."""
+        import httpx
         from openai import APITimeoutError
         
         mock_client = AsyncMock()
         
         # First two calls timeout, third succeeds
-        timeout_error = APITimeoutError("Request timed out")
+        timeout_error = APITimeoutError(request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"))
         
         mock_success_response = MagicMock()
         mock_success_response.choices = [MagicMock()]
@@ -350,10 +351,11 @@ class TestGetStructuredCompletionRetry:
     
     async def test_timeout_error_exhausts_retries(self, mocker):
         """Should raise OpenAITransportError after max retries."""
+        import httpx
         from openai import APITimeoutError
         
         mock_client = AsyncMock()
-        timeout_error = APITimeoutError("Request timed out")
+        timeout_error = APITimeoutError(request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"))
         
         mock_client.chat.completions.create = AsyncMock(side_effect=timeout_error)
         mocker.patch('cqc_cpcc.utilities.AI.openai_client.get_client', return_value=mock_client)
