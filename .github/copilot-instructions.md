@@ -210,7 +210,6 @@ poetry run ruff check --fix .        # Auto-fix issues
 - **unit-tests.yml**: Unit shards, exhaustive compiler checks, integration tests, E2E tests, and Codecov finalization (required checks: `unit-tests`, `integration-tests`, `e2e-tests`; compiler checks are included in the `unit-tests` gate)
 - **codeql.yml** / **codeql-analysis.yml**: Security scanning
 - **dependabot-auto-merge.yml**: Auto-approve and merge Dependabot PRs
-- **Selenium_Action.yml**: Manual web scraping workflow (workflow_dispatch)
 
 ### CI Failure Handling
 **CRITICAL**: All PRs must pass CI tests before merging. Dependabot PRs auto-merge only when all checks pass.

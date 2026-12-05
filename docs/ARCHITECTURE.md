@@ -664,9 +664,9 @@ yields "could not verify" rather than "does not compile" — see
 - **Environment**: `.env` file or Streamlit secrets
 
 ### GitHub Actions
-- **Workflows**: `Selenium_Action.yml`
-- **Triggers**: Manual (workflow_dispatch) or scheduled (cron)
-- **Environment**: Secrets and variables configured in GitHub
+- No workflow runs the app's browser automation (attendance, BrightSpace). The workflows in
+  `.github/workflows/` cover CI, model and prompt evaluation, release and deploy
+  (`docs/RELEASING.md`).
 
 ### Docker
 - **Support**: `docker-compose.yml` provided

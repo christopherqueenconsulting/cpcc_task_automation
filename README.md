@@ -295,7 +295,6 @@ Workflows in `.github/workflows/`:
 - **codeql.yml**, **pii-guard.yml**: Code scanning and student-PII guard (secret scanning is the GitGuardian GitHub app, not a workflow)
 - **dependabot-auto-merge.yml**, **dependabot-ci-autofix.yml**: Dependabot housekeeping
 - **release.yml**: A pushed tag `vX.Y.Z` or `vX.Y.Z-rcN` creates a GitHub release (see `docs/RELEASING.md`)
-- **Selenium_Action.yml**: Stale; it references `main_selenium.py`, which does not exist in the repo
 
 ## Docker Support
 
