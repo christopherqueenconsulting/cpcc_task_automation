@@ -664,7 +664,7 @@ yields "could not verify" rather than "does not compile" — see
 - **Environment**: `.env` file or Streamlit secrets
 
 ### GitHub Actions
-- **Workflows**: `Cron_Action.yml`, `Selenium_Action.yml`
+- **Workflows**: `Selenium_Action.yml`
 - **Triggers**: Manual (workflow_dispatch) or scheduled (cron)
 - **Environment**: Secrets and variables configured in GitHub
 

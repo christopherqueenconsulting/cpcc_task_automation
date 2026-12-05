@@ -294,7 +294,6 @@ Workflows in `.github/workflows/`:
 - **unit-tests.yml**: Unit shards, exhaustive compiler checks, integration/E2E tests, and Codecov finalization (PRs, merge queue, and pushes to `master`)
 - **codeql.yml**, **pii-guard.yml**: Code scanning and student-PII guard (secret scanning is the GitGuardian GitHub app, not a workflow)
 - **dependabot-auto-merge.yml**, **dependabot-ci-autofix.yml**: Dependabot housekeeping
-- **Cron_Action.yml**: Manual dispatch only (the schedule is commented out); `cron.py` currently prints a placeholder and does not take attendance
 - **release.yml**: A pushed tag `vX.Y.Z` or `vX.Y.Z-rcN` creates a GitHub release (see `docs/RELEASING.md`)
 - **Selenium_Action.yml**: Stale; it references `main_selenium.py`, which does not exist in the repo
 
