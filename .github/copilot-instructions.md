@@ -34,7 +34,7 @@
 ### Development Tools
 - **Package Manager**: Poetry 1.7.1+
 - **Linting**: Ruff (E, F, I, T201 rules)
-- **CI/CD**: GitHub Actions (Selenium and Cron workflows)
+- **CI/CD**: GitHub Actions (CI, model and prompt evaluation, release and deploy; see `.github/workflows/`)
 - **Containerization**: Docker Compose support
 
 ---
@@ -173,7 +173,6 @@ cpcc_task_automation/
 ├── logs/                            # Log output directory
 ├── pyproject.toml                   # Poetry configuration
 ├── poetry.lock                      # Locked dependencies
-├── cron.py                          # Scheduled task entry point
 ├── run.sh                           # Interactive run script
 └── docker-compose.yml               # Docker configuration
 ```
@@ -211,8 +210,6 @@ poetry run ruff check --fix .        # Auto-fix issues
 - **unit-tests.yml**: Unit shards, exhaustive compiler checks, integration tests, E2E tests, and Codecov finalization (required checks: `unit-tests`, `integration-tests`, `e2e-tests`; compiler checks are included in the `unit-tests` gate)
 - **codeql.yml** / **codeql-analysis.yml**: Security scanning
 - **dependabot-auto-merge.yml**: Auto-approve and merge Dependabot PRs
-- **Selenium_Action.yml**: Manual web scraping workflow (workflow_dispatch)
-- **Cron_Action.yml**: Scheduled automation workflow with secrets/vars
 
 ### CI Failure Handling
 **CRITICAL**: All PRs must pass CI tests before merging. Dependabot PRs auto-merge only when all checks pass.
