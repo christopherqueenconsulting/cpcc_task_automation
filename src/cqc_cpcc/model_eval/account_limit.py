@@ -47,6 +47,9 @@ EXIT_CODE = 3
 
 # Same literal as ``adaptive.IN_FLIGHT_MARKER`` (not imported: adaptive imports this module).
 _IN_FLIGHT_MARKER = "openrouter_in_flight_budget"
+#: OpenRouter's in-flight budget 402 can name no marker, only this (issue #582): "This request would exceed your
+#: available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits."
+IN_FLIGHT_PHRASE = "given your current in-flight requests"
 _LIMIT_WORDS = re.compile(r"\b(budget|monthly|daily|weekly|annual|total|key|credit|credits|spend|spending|usage"
                           r"|quota|account)\b")
 _CREDIT_WORDS = re.compile(r"insufficient (credits?|funds|balance)|out of credits|no credits|credit limit"
@@ -100,9 +103,17 @@ def _gateway_message(error: BaseException) -> Optional[str]:
     return None
 
 
+def is_in_flight_text(text) -> bool:
+    """True when ``text`` (an error message or body) names OpenRouter's in-flight budget throttle: the
+    ``openrouter_in_flight_budget`` marker or the phrase of its 402. It clears as calls finish, so it is
+    retried, never treated as a spent account."""
+    text = " ".join(str(text or "").lower().split())
+    return _IN_FLIGHT_MARKER in text or IN_FLIGHT_PHRASE in text
+
+
 def _limit_message(message: Optional[str]) -> bool:
     text = " ".join(str(message or "").lower().split())
-    if not text or _IN_FLIGHT_MARKER in text:
+    if not text or is_in_flight_text(text):
         return False
     if "budget limit exceeded" in text:
         return True
@@ -120,7 +131,7 @@ def is_account_limit(error: BaseException) -> bool:
         return False
     for e in error_detail._chain(error):
         body = getattr(e, "body", None)
-        if _IN_FLIGHT_MARKER in str(body).lower() or _IN_FLIGHT_MARKER in str(e).lower():
+        if is_in_flight_text(body) or is_in_flight_text(e):
             return False  # the in-flight budget throttle: it clears as calls finish and is retried elsewhere
     if status == 402:
         return True
@@ -130,6 +141,7 @@ def is_account_limit(error: BaseException) -> bool:
 def is_account_limit_detail(detail: dict) -> bool:
     """The same test on a saved ``error_detail`` entry (status and redacted message), for old artifacts."""
     return bool(isinstance(detail, dict) and detail.get("status") in (402, 403)
+                and not is_in_flight_text(detail.get("message"))
                 and (detail.get("status") == 402 or str(detail.get("message") or "").startswith(REASON)
                      or _limit_message(detail.get("message"))))
 
