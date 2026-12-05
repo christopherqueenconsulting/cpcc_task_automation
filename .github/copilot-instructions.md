@@ -34,7 +34,7 @@
 ### Development Tools
 - **Package Manager**: Poetry 1.7.1+
 - **Linting**: Ruff (E, F, I, T201 rules)
-- **CI/CD**: GitHub Actions (Selenium and Cron workflows)
+- **CI/CD**: GitHub Actions (CI, model and prompt evaluation, release and deploy; see `.github/workflows/`)
 - **Containerization**: Docker Compose support
 
 ---
