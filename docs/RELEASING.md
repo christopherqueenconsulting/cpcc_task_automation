@@ -152,8 +152,9 @@ commit adds `requirements.txt` generated from the tag's `poetry.lock` by `export
 `pyproject.toml`, and `master` keeps `poetry.lock` as its single dependency file so Dependabot never
 bumps a second copy out of step (PRs #524, #543, #555). Never commit `requirements.txt` to `master`;
 CI fails if it is tracked. The push is a normal git push, so the repository webhook to
-`share.streamlit.io` should fire and the app redeploy; this is not yet confirmed for a push made
-by the workflow token, so check the app after the first deploy (use an rc tag). The run summary
+`share.streamlit.io` fires for a push made by the workflow token too: the v1.0.0 deploy (run
+47469446650, 2026-12-05) got a 200 delivery for its push. Check the app's version after each deploy
+anyway; the webhook proves the redeploy was requested, not that the build succeeded. The run summary
 records the previous and the new `release` commit.
 
 If the Deploy run fails, `release` is unchanged (the push is the last step):
