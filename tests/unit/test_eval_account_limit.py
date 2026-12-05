@@ -40,6 +40,29 @@ def limit_error(status=403, message=MESSAGE):
     return outer
 
 
+#: OpenRouter's in-flight budget 402, word for word from run 47434161715 (issue #582).
+IN_FLIGHT_MESSAGE = ("This request would exceed your available credits given your current in-flight requests. "
+                     "Retry after in-flight requests settle, or add credits.")
+
+
+def in_flight_status_402():
+    """The SDK's status error for the in-flight 402. Its body names no ``openrouter_in_flight_budget``."""
+    return StatusError(402, {"message": IN_FLIGHT_MESSAGE, "code": 402},
+                       message=f"Error code: 402 - {IN_FLIGHT_MESSAGE}")
+
+
+def in_flight_402():
+    """What the client raises after its own retries: a transport error raised while handling the status error
+    (``raise ... `` with no ``from``, so the status error is only the implicit ``__context__``)."""
+    try:
+        try:
+            raise in_flight_status_402()
+        except StatusError as inner:
+            raise OpenAITransportError(f"OpenRouter API error: {inner}")
+    except OpenAITransportError as outer:
+        return outer
+
+
 def plain_403(message="Input was flagged by moderation"):
     inner = StatusError(403, {"error": {"message": message, "code": 403}})
     outer = OpenAITransportError("OpenRouter API error: PermissionDeniedError 403")
@@ -135,6 +158,7 @@ class TestClassification:
         StatusError(429, {"error": {"message": "Budget limit exceeded"}}),
         StatusError(500, {"error": {"message": "Budget limit exceeded"}}),
         RateLimitError(), InFlight(403), InFlight(402),
+        in_flight_status_402(), in_flight_402(),  # the in-flight 402 without the marker (issue #582)
         RuntimeError("Budget limit exceeded"),
         # the words only in the exception text (which can echo the request), not in the gateway's message
         StatusError(403, None, message="Error code: 403 - Budget limit exceeded"),
@@ -156,6 +180,15 @@ class TestClassification:
 
     def test_the_in_flight_marker_matches_the_adaptive_one(self):
         assert account_limit._IN_FLIGHT_MARKER == adaptive.IN_FLIGHT_MARKER
+
+    @pytest.mark.parametrize("make", [in_flight_status_402, in_flight_402])
+    def test_the_in_flight_402_is_a_throttle_by_its_message(self, make):
+        # Issue #582: OpenRouter's in-flight 402 names no openrouter_in_flight_budget. Read as an account limit,
+        # it aborted three A/B runs of PR 581 with credit left; it clears as calls finish, so it is retried.
+        assert adaptive.classify_throttle(make()) == adaptive.IN_FLIGHT
+
+    def test_a_saved_in_flight_402_row_is_not_an_account_limit(self):
+        assert not account_limit.is_account_limit_detail({"status": 402, "message": IN_FLIGHT_MESSAGE})
 
     def test_a_saved_row_is_recognised_without_the_kind(self):
         row = {"status": 403, "message": MESSAGE}
@@ -344,6 +377,36 @@ class TestAbort:
 
         (started, budget), _ = virtual(go)
         assert started == ["a"] and budget.spent == 0.0 and budget.reserved == 0.0
+
+    def test_an_in_flight_402_on_a_judge_call_is_retried_and_never_trips_the_flag(self):
+        async def go():
+            budget = Budget(1000.0, 900.0)
+            tries = {"flaky": 0, "stuck": 0}
+
+            async def flaky():
+                tries["flaky"] += 1
+                if tries["flaky"] == 1:
+                    raise in_flight_402()
+                return "verdict"
+
+            async def stuck():
+                tries["stuck"] += 1
+                raise in_flight_402()
+
+            with account_limit.run_scope() as state:
+                adaptive.use_judge_pool(adaptive.AdaptiveLimiter("judge", start=2, ceiling=2), budget, 0.01)
+                try:
+                    assert await adaptive.judge_call(flaky) == "verdict"
+                    with pytest.raises(OpenAITransportError):  # retries used up: this judge call fails alone
+                        await adaptive.judge_call(stuck)
+                    assert not state.tripped
+                    assert not account_limit.note_if_account_limit(in_flight_402())  # the judge route's own check
+                finally:
+                    adaptive.use_judge_pool(None)
+            return tries
+
+        tries, _ = virtual(go)
+        assert tries == {"flaky": 2, "stuck": 1 + adaptive.IN_FLIGHT_RETRIES}
 
     def test_without_a_run_scope_nothing_is_aborted_and_the_error_is_still_classified(self):
         async def script(case, n):

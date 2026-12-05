@@ -280,11 +280,13 @@ def _text_of(error: BaseException) -> str:
 def classify_throttle(error: BaseException) -> Optional[str]:
     """``"in_flight_budget"``, ``"rate_limit"`` or None for an error (looks down its cause chain).
 
-    A 402/403 counts only when its body names ``openrouter_in_flight_budget``: an out-of-credit 402
-    or a real permission error is not a throttle, and retrying it would only repeat the failure.
+    A 402/403 counts only when its text or body names the in-flight budget
+    (:func:`account_limit.is_in_flight_text`: the ``openrouter_in_flight_budget`` marker or the phrase of
+    OpenRouter's in-flight 402, issue #582): an out-of-credit 402 or a real permission error is not a
+    throttle, and retrying it would only repeat the failure.
     """
     chain = list(_chain(error))
-    if any(IN_FLIGHT_MARKER in _text_of(e) and _status_of(e) in (402, 403, None) for e in chain):
+    if any(account_limit.is_in_flight_text(_text_of(e)) and _status_of(e) in (402, 403, None) for e in chain):
         return IN_FLIGHT
     for e in chain:
         if _status_of(e) == 429 or type(e).__name__ == "RateLimitError":
