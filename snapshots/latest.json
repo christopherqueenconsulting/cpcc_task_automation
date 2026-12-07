@@ -69,6 +69,27 @@
     "expiration_date": null,
     "prompt": "0.00000005"
   },
+  "anthropic/claude-mythos-5": {
+    "canonical_slug": "anthropic/claude-mythos-5-20260609",
+    "completion": "0.00005",
+    "created": 1793287254,
+    "expiration_date": null,
+    "prompt": "0.00001"
+  },
+  "anthropic/claude-mythos-5.1": {
+    "canonical_slug": "anthropic/claude-mythos-5.1-20260901",
+    "completion": "0.00005",
+    "created": 1793287252,
+    "expiration_date": null,
+    "prompt": "0.00001"
+  },
+  "anthropic/claude-mythos-5.2": {
+    "canonical_slug": "anthropic/claude-mythos-5.2-20261109",
+    "completion": "0.00004",
+    "created": 1794189415,
+    "expiration_date": null,
+    "prompt": "0.000008"
+  },
   "anthropic/claude-opus-4.1": {
     "canonical_slug": "anthropic/claude-4.1-opus-20250805",
     "completion": "0.000075",
@@ -174,13 +195,6 @@
     "expiration_date": null,
     "prompt": "0.000003"
   },
-  "anthropic/claude-sonnet-4.5:batch": {
-    "canonical_slug": "anthropic/claude-4.5-sonnet-20250929",
-    "completion": "0.0000075",
-    "created": 1759161676,
-    "expiration_date": null,
-    "prompt": "0.0000015"
-  },
   "anthropic/claude-sonnet-4.6": {
     "canonical_slug": "anthropic/claude-4.6-sonnet-20260217",
     "completion": "0.000015",
@@ -223,13 +237,6 @@
     "expiration_date": null,
     "prompt": "0.000001"
   },
-  "google/gemini-2.5-flash": {
-    "canonical_slug": "google/gemini-2.5-flash",
-    "completion": "0.0000025",
-    "created": 1750172488,
-    "expiration_date": "2026-12-01",
-    "prompt": "0.0000003"
-  },
   "google/gemini-2.5-flash-image": {
     "canonical_slug": "google/gemini-2.5-flash-image",
     "completion": "0.0000025",
@@ -243,13 +250,6 @@
     "created": 1753200276,
     "expiration_date": null,
     "prompt": "0.0000001"
-  },
-  "google/gemini-2.5-pro": {
-    "canonical_slug": "google/gemini-2.5-pro",
-    "completion": "0.00001",
-    "created": 1750169544,
-    "expiration_date": "2026-12-01",
-    "prompt": "0.00000125"
   },
   "google/gemini-2.5-pro-preview": {
     "canonical_slug": "google/gemini-2.5-pro-preview-06-05",
@@ -421,31 +421,31 @@
   },
   "google/gemini-4-argon": {
     "canonical_slug": "google/gemini-4-argon-20261013",
-    "completion": "0.00001",
+    "completion": "0.00002",
     "created": 1791907477,
     "expiration_date": null,
-    "prompt": "0.000002"
+    "prompt": "0.000004"
   },
   "google/gemini-4-argon:batch": {
     "canonical_slug": "google/gemini-4-argon-20261013",
-    "completion": "0.000005",
+    "completion": "0.00001",
     "created": 1791907477,
     "expiration_date": null,
-    "prompt": "0.000001"
+    "prompt": "0.000002"
   },
   "google/gemini-4-carbon": {
+    "canonical_slug": "google/gemini-4-carbon-20261110",
+    "completion": "0.00002",
+    "created": 1794326871,
+    "expiration_date": null,
+    "prompt": "0.000004"
+  },
+  "google/gemini-4-carbon:batch": {
     "canonical_slug": "google/gemini-4-carbon-20261110",
     "completion": "0.00001",
     "created": 1794326871,
     "expiration_date": null,
     "prompt": "0.000002"
-  },
-  "google/gemini-4-carbon:batch": {
-    "canonical_slug": "google/gemini-4-carbon-20261110",
-    "completion": "0.000005",
-    "created": 1794326871,
-    "expiration_date": null,
-    "prompt": "0.000001"
   },
   "google/gemini-4-hydrogen": {
     "canonical_slug": "google/gemini-4-hydrogen-20261112",
@@ -519,14 +519,14 @@
   },
   "google/gemma-3-4b-it": {
     "canonical_slug": "google/gemma-3-4b-it",
-    "completion": "0.00000005",
+    "completion": "0.0000001",
     "created": 1741905510,
     "expiration_date": null,
-    "prompt": "0.00000004"
+    "prompt": "0.00000005"
   },
   "google/gemma-4-26b-a4b-it": {
     "canonical_slug": "google/gemma-4-26b-a4b-it-20260403",
-    "completion": "0.0000003",
+    "completion": "0.00000027",
     "created": 1775227989,
     "expiration_date": null,
     "prompt": "0.00000009"
@@ -566,34 +566,6 @@
     "expiration_date": null,
     "prompt": "0"
   },
-  "openai/gpt-3.5-turbo-0613": {
-    "canonical_slug": "openai/gpt-3.5-turbo-0613",
-    "completion": "0.000002",
-    "created": 1706140800,
-    "expiration_date": null,
-    "prompt": "0.000001"
-  },
-  "openai/gpt-3.5-turbo-16k": {
-    "canonical_slug": "openai/gpt-3.5-turbo-16k",
-    "completion": "0.000004",
-    "created": 1693180800,
-    "expiration_date": null,
-    "prompt": "0.000003"
-  },
-  "openai/gpt-4": {
-    "canonical_slug": "openai/gpt-4",
-    "completion": "0.00006",
-    "created": 1685232000,
-    "expiration_date": null,
-    "prompt": "0.00003"
-  },
-  "openai/gpt-4-turbo:batch": {
-    "canonical_slug": "openai/gpt-4-turbo",
-    "completion": "0.000015",
-    "created": 1712620800,
-    "expiration_date": null,
-    "prompt": "0.000005"
-  },
   "openai/gpt-4.1": {
     "canonical_slug": "openai/gpt-4.1-2025-04-14",
     "completion": "0.000008",
@@ -621,13 +593,6 @@
     "created": 1744651369,
     "expiration_date": null,
     "prompt": "0.0000001"
-  },
-  "openai/gpt-4.1-nano:batch": {
-    "canonical_slug": "openai/gpt-4.1-nano-2025-04-14",
-    "completion": "0.0000002",
-    "created": 1744651369,
-    "expiration_date": null,
-    "prompt": "0.00000005"
   },
   "openai/gpt-4.1:batch": {
     "canonical_slug": "openai/gpt-4.1-2025-04-14",
@@ -705,13 +670,6 @@
     "created": 1760447986,
     "expiration_date": "2026-12-11",
     "prompt": "0.00001"
-  },
-  "openai/gpt-5-image-mini": {
-    "canonical_slug": "openai/gpt-5-image-mini",
-    "completion": "0.000002",
-    "created": 1760624583,
-    "expiration_date": "2026-12-01",
-    "prompt": "0.0000025"
   },
   "openai/gpt-5-mini": {
     "canonical_slug": "openai/gpt-5-mini-2025-08-07",
@@ -930,6 +888,13 @@
     "expiration_date": null,
     "prompt": "0.0000025"
   },
+  "openai/gpt-5.6-cyber": {
+    "canonical_slug": "openai/gpt-5.6-cyber-20260807",
+    "completion": "0.000075",
+    "created": 1793287256,
+    "expiration_date": null,
+    "prompt": "0.0000125"
+  },
   "openai/gpt-5.6-luna": {
     "canonical_slug": "openai/gpt-5.6-luna-20260709",
     "completion": "0.0000012",
@@ -960,31 +925,31 @@
   },
   "openai/gpt-5.6-sol": {
     "canonical_slug": "openai/gpt-5.6-sol-20260709",
-    "completion": "0.00002",
+    "completion": "0.00003",
     "created": 1783590850,
     "expiration_date": null,
-    "prompt": "0.000004"
+    "prompt": "0.000005"
   },
   "openai/gpt-5.6-sol-pro": {
     "canonical_slug": "openai/gpt-5.6-sol-pro-20260709",
-    "completion": "0.00002",
+    "completion": "0.00003",
     "created": 1783590854,
     "expiration_date": null,
-    "prompt": "0.000004"
+    "prompt": "0.000005"
   },
   "openai/gpt-5.6-sol-pro:batch": {
     "canonical_slug": "openai/gpt-5.6-sol-pro-20260709",
-    "completion": "0.00001",
+    "completion": "0.000015",
     "created": 1783590854,
     "expiration_date": null,
-    "prompt": "0.000002"
+    "prompt": "0.0000025"
   },
   "openai/gpt-5.6-sol:batch": {
     "canonical_slug": "openai/gpt-5.6-sol-20260709",
-    "completion": "0.00001",
+    "completion": "0.000015",
     "created": 1783590850,
     "expiration_date": null,
-    "prompt": "0.000002"
+    "prompt": "0.0000025"
   },
   "openai/gpt-5.6-terra": {
     "canonical_slug": "openai/gpt-5.6-terra-20260709",
@@ -1240,10 +1205,10 @@
   },
   "openai/gpt-oss-120b": {
     "canonical_slug": "openai/gpt-oss-120b",
-    "completion": "0.00000025",
+    "completion": "0.00000036",
     "created": 1754414231,
     "expiration_date": null,
-    "prompt": "0.00000005"
+    "prompt": "0.00000009"
   },
   "openai/gpt-oss-120b:batch": {
     "canonical_slug": "openai/gpt-oss-120b",
@@ -1254,10 +1219,10 @@
   },
   "openai/gpt-oss-20b": {
     "canonical_slug": "openai/gpt-oss-20b",
-    "completion": "0.0000003",
+    "completion": "0.00000013",
     "created": 1754414229,
     "expiration_date": null,
-    "prompt": "0.000000075"
+    "prompt": "0.00000003"
   },
   "openai/gpt-oss-20b:batch": {
     "canonical_slug": "openai/gpt-oss-20b",
@@ -1268,10 +1233,10 @@
   },
   "openai/gpt-oss-safeguard-20b": {
     "canonical_slug": "openai/gpt-oss-safeguard-20b",
-    "completion": "0.0000003",
+    "completion": "0.00000036",
     "created": 1761752836,
     "expiration_date": null,
-    "prompt": "0.000000075"
+    "prompt": "0.00000017"
   },
   "openai/o3": {
     "canonical_slug": "openai/o3-2025-04-16",
@@ -1279,13 +1244,6 @@
     "created": 1744823457,
     "expiration_date": "2026-12-11",
     "prompt": "0.000002"
-  },
-  "openai/o3-mini:batch": {
-    "canonical_slug": "openai/o3-mini-2025-01-31",
-    "completion": "0.0000022",
-    "created": 1738351721,
-    "expiration_date": null,
-    "prompt": "0.00000055"
   },
   "openai/o3-pro": {
     "canonical_slug": "openai/o3-pro-2025-06-10",
@@ -1300,12 +1258,5 @@
     "created": 1744823457,
     "expiration_date": "2026-12-11",
     "prompt": "0.000001"
-  },
-  "openai/o4-mini:batch": {
-    "canonical_slug": "openai/o4-mini-2025-04-16",
-    "completion": "0.0000022",
-    "created": 1744820942,
-    "expiration_date": null,
-    "prompt": "0.00000055"
   }
 }
