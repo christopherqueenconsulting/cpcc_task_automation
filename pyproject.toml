@@ -38,7 +38,7 @@ openpyxl = "^3"
 xlrd = "^2"
 pypdf = ">=6,<8"
 pymupdf = "^1"
-posthog = {version = "^7", optional = true}
+posthog = {version = ">=7,<9", optional = true}
 
 
 
