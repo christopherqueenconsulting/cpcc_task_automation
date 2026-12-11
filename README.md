@@ -187,7 +187,7 @@ The pieces, and how data moves between them:
 2. **Fence.** Text scraped from BrightSpace, uploaded files and student programs goes into prompts between per-call random-nonce markers, so it reads as data and not as instructions (`utilities/AI/untrusted_fence.py`).
 3. **Model call.** Prompts go to OpenRouter or OpenAI, with structured outputs and retries on malformed answers (`utilities/AI/openrouter_client.py`, `openai_client.py`).
 4. **Check.** On the rubric grading path, a local compiler (`g++`/`clang++`, `javac`, Python `compile()`) decides "Does Not Compile", and a deterministic engine turns rubric results into scores (`utilities/compiler_gate.py`, `scoring/rubric_scoring_engine.py`).
-5. **Output.** Feedback is exported as Word documents. Attendance is written to MyColleges. BrightSpace grades are written back as drafts only, and the write defaults to dry-run (`utilities/brightspace_writeback.py`).
+5. **Output.** Feedback is exported as Word documents. Attendance is written to MyColleges. BrightSpace grades are written back as drafts by default, and the write defaults to dry-run. An opt-in checkbox on the assignment route saves with Update for learners whose grade is already published, which republishes that change at once (`utilities/brightspace_writeback.py`).
 
 The Streamlit app (`src/cqc_streamlit_app`) and the CLI (`src/cqc_cpcc/main.py`) are two front ends over the same `cqc_cpcc` package. The per-feature steps are under Features in Detail below.
 
@@ -323,7 +323,7 @@ This starts only a `selenium/standalone-chrome` container (host ports 14444 and 
 - It is a personal tool, built and used against one instructor's own courses. It is not a hosted service and has no multi-user mode.
 - It reads BrightSpace and MyColleges by browser scraping, not through an API. A change to either site's pages can break a collector until the locators are updated.
 - Every live action runs under the instructor's own login, with the instructor present to approve multi-factor prompts and to review the results.
-- Attendance is written to MyColleges directly. BrightSpace grade write-back is draft-only, defaults to dry-run, and its live fill-and-save flow is marked unverified in `brightspace_writeback.py`. The app never clicks Publish.
+- Attendance is written to MyColleges directly. BrightSpace grade write-back is draft-only, defaults to dry-run, and its live fill-and-save flow is marked unverified in `brightspace_writeback.py`. The app never clicks Publish or Retract. The one exception is the opt-in checkbox above (off by default), which saves with Update and so republishes a grade that was already published.
 - Withdrawals sync to the tracker is dry-run by default.
 - Model output is a draft for the instructor to read, not a final grade. The compiler gate covers only the rubric grading path.
 - `GRADE_EXAM` is not implemented in the CLI; use the Streamlit Grade Assignment page.
