@@ -2,9 +2,11 @@
 
 > Automation for the recurring admin work of teaching programming courses at CPCC: attendance, project feedback, assignment and exam grading, and withdrawals, BrightSpace grade write-back is draft-only and the withdrawals tracker sync is dry-run by default; attendance is written directly to MyColleges.
 
+Status (2026-12-11): active. Latest release is v1.0.0, published 2026-12-05.
+
 ## Overview
 
-**CPCC Task Automation** is a Python application for CPCC instructors. It combines browser automation (Selenium) against BrightSpace and MyColleges, LLM calls through OpenRouter or OpenAI, and a multi-page Streamlit interface.
+**CPCC Task Automation** is a Python application for CPCC instructors. It combines browser automation (Selenium) against BrightSpace and MyColleges, LLM calls through OpenRouter (direct OpenAI is used only for audio and video transcription), and a multi-page Streamlit interface.
 
 **Target Users**: College instructors at Central Piedmont Community College (CPCC), particularly those teaching programming courses.
 
@@ -12,11 +14,11 @@ It is a personal tool, built and used against my own courses. I have not measure
 
 ### Core Features
 
-- **Attendance Tracking**: Scrapes BrightSpace assignments and quizzes (discussion scraping is present but disabled, `brightspace.py:92-94`) and records attendance in MyColleges
+- **Attendance Tracking**: Scrapes BrightSpace assignments and quizzes (discussion scraping is present but disabled in `brightspace.py`) and records attendance in MyColleges
 - **Project Feedback**: LLM-generated feedback on student submissions, exported as Word documents
 - **Assignment / Exam Grading**: Grades submissions against rubrics and error definitions; a local compiler gate (`g++`/`clang++`, `javac`, Python `compile()`) checks the "Does Not Compile" determination on the rubric grading path (`rubric_grading.py` `apply_compile_gate`); the error-definitions-only and Flowgorithm paths do not run it
 - **BrightSpace Fetch and Draft Write-back**: Collects submissions from a BrightSpace assignment or quiz URL, and is built to push scores and feedback back to BrightSpace as drafts only (it never clicks Publish); the live fill-and-save flow is marked unverified in `brightspace_writeback.py` and defaults to dry-run
-- **Withdrawals**: Scrapes withdrawal data from MyColleges into local CSVs and syncs them to the tracker (dry-run by default); runs from the CLI `PROCESS_WITHDRAWALS` action or as the final step of the Streamlit Take Attendance page (`attendance_screenshot.py:47-57`)
+- **Withdrawals**: Scrapes withdrawal data from MyColleges into local CSVs and syncs them to the tracker (dry-run by default); runs from the CLI `PROCESS_WITHDRAWALS` action or as the final step of the Streamlit Take Attendance page (`attendance_screenshot.py`)
 - **Student Lookup**: Finds a student by email, name, or student ID across the courses listed in MyColleges
 
 ## Quick Start
@@ -69,10 +71,10 @@ Follow the interactive prompts to select an action: `TAKE_ATTENDANCE`, `GIVE_FEE
 
 ### Settings
 
-Configure these settings in `.streamlit/secrets.toml` (for local development) or environment variables (for deployment). `.env.example` lists the main variables; see `src/cqc_cpcc/utilities/env_constants.py` for the full set. The web app requires only `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `INSTRUCTOR_USERID`, and `INSTRUCTOR_PASS` (`src/cqc_streamlit_app/app_pages/settings.py`). Note that `.env.example` still lists the legacy `CQC_OPENAI_DEBUG*` names; the code reads `CQC_AI_DEBUG`, `CQC_AI_DEBUG_REDACT`, and `CQC_AI_DEBUG_SAVE_DIR`.
+Configure these settings in `.streamlit/secrets.toml` (for local development) or environment variables (for deployment). `.env.example` lists the main variables; see `src/cqc_cpcc/utilities/env_constants.py` for the full set. The web app requires only `OPENROUTER_API_KEY`, `INSTRUCTOR_USERID`, and `INSTRUCTOR_PASS`; `OPENAI_API_KEY` is optional and needed only for audio and video transcription (`src/cqc_streamlit_app/app_pages/settings.py`). Note that `.env.example` still lists the legacy `CQC_OPENAI_DEBUG*` names; the code reads `CQC_AI_DEBUG`, `CQC_AI_DEBUG_REDACT`, and `CQC_AI_DEBUG_SAVE_DIR`.
 
 ```toml
-OPENAI_API_KEY = "sk-..."              # OpenAI API key (legacy path)
+OPENAI_API_KEY = "sk-..."              # optional; audio/video transcription only
 OPENROUTER_API_KEY = "sk-..."          # OpenRouter API key (recommended)
 INSTRUCTOR_USERID = "your_username"     # MyColleges/BrightSpace username
 INSTRUCTOR_PASS = "your_password"       # MyColleges/BrightSpace password
@@ -81,7 +83,7 @@ ATTENDANCE_TRACKER_URL = "https://..."  # optional; needed for the tracker sync 
 WITHDRAWALS_CSV_DIR = "./output/withdrawals"  # required only for withdrawals; local CSVs (one per term); no default on purpose
 ```
 
-**Note:** The Grade Assignment page calls models through OpenRouter (Auto Router off by default; default model `openai/gpt-5`) because auto-routing has picked weaker models for correctness-critical grading. The Give Feedback page and the Flowgorithm grader call OpenAI directly (default `gpt-5`). The OpenAI client path defaults to `gpt-5-mini`.
+**Note:** The Grade Assignment page calls models through OpenRouter (Auto Router off by default; default model `openai/gpt-5`) because auto-routing has picked weaker models for correctness-critical grading. The Give Feedback page and the Flowgorithm grader also send their model calls through OpenRouter; direct OpenAI is used only for audio and video transcription (see `docs/PRIVACY_AND_TELEMETRY.md`).
 
 ### Optional Settings
 
@@ -177,6 +179,18 @@ poetry run pytest --durations=5
 ./scripts/kill_selenium_drivers.sh       # Kill stuck Selenium processes
 ```
 
+## How it works
+
+The pieces, and how data moves between them:
+
+1. **Collect.** Selenium drives Chrome through BrightSpace and MyColleges, logged in as the instructor (`brightspace.py`, `my_colleges.py`, `utilities/selenium_util.py`). Multi-factor prompts are shown in the Streamlit page for the instructor to approve. There is no use of a BrightSpace API.
+2. **Fence.** Text scraped from BrightSpace, uploaded files and student programs goes into prompts between per-call random-nonce markers, which are meant to make the model treat it as data. This lowers the prompt-injection risk but is not a guarantee, which is why the instructor reviews the output (`utilities/AI/untrusted_fence.py`).
+3. **Model call.** Prompts go to OpenRouter and the model provider it routes to (direct OpenAI is used only for audio and video transcription). Student submission text and code are part of those prompts; see Limits. Calls use structured outputs and retries on malformed answers (`utilities/AI/openrouter_client.py`, `openai_client.py`).
+4. **Check.** On the rubric grading path, a local compiler (`g++`/`clang++`, `javac`, Python `compile()`) decides "Does Not Compile", and a deterministic engine turns rubric results into scores (`utilities/compiler_gate.py`, `scoring/rubric_scoring_engine.py`).
+5. **Output.** Feedback is exported as Word documents. Attendance is written to MyColleges. BrightSpace grades are written back as drafts by default, and the write defaults to dry-run. An opt-in checkbox on the assignment route saves with Update for learners whose grade is already published, which republishes that change at once (`utilities/brightspace_writeback.py`).
+
+The Streamlit app (`src/cqc_streamlit_app`) and the CLI (`src/cqc_cpcc/main.py`) are two front ends over the same `cqc_cpcc` package. The per-feature steps are under Features in Detail below.
+
 ## Features in Detail
 
 ### 1. Take Attendance
@@ -241,15 +255,15 @@ For detailed technical documentation, see:
 - Records official attendance per course section
 
 ### AI Features
-- OpenAI client default model is `gpt-5-mini`; the Streamlit Grade Assignment page defaults to `openai/gpt-5` via OpenRouter; Give Feedback defaults to `gpt-5` via the OpenAI client
+- The direct OpenAI client is used only for audio and video transcription; student grading and feedback prompts go through OpenRouter. The Streamlit Grade Assignment page defaults to `openai/gpt-5` via OpenRouter
 - API usage is metered (pay per token); I have not tracked per-student cost
-- Retry logic for malformed responses: up to 3 retries in the OpenAI client and 3 total attempts in the OpenRouter client, both with a fallback plain-JSON prompt (`DEFAULT_MAX_RETRIES` in `openai_client.py` and `openrouter_client.py`)
+- Retry logic for malformed responses: 3 total attempts in the OpenRouter client, which retries the same structured request (`DEFAULT_MAX_RETRIES` in `openrouter_client.py`); the OpenAI client also has up to 3 retries, with a plain-JSON fallback prompt (`openai_client.py`)
 
 ### Security
 - Credentials are read from environment variables or `.streamlit/secrets.toml`, not from code
-- The AI debug log redacts sensitive values by default (`CQC_AI_DEBUG_REDACT=true`)
+- The AI debug log (when on) masks fields named like keys, tokens, secrets, passwords or api, plus email, SSN-shaped and phone-shaped strings (`CQC_AI_DEBUG_REDACT=true` by default), and files on disk always get student identifiers scrubbed. Both are pattern scans, not guarantees, so treat saved debug files as student records
 - Withdrawals write student data to local CSVs under `WITHDRAWALS_CSV_DIR`; that directory has no default so it is never written somewhere unexpected
-- A `PII Guard` CI workflow (`scripts/pii_guard.py`) fails the build if tracked files contain student names or BrightSpace ids
+- A `PII Guard` CI workflow (`scripts/pii_guard.py`) fails the build on BrightSpace folder-name and id patterns, cpcc.edu addresses and tokens already on a hashed denylist. It is a pattern scan and does not catch an arbitrary student name
 - The Take Attendance live browser view (Docker browser, `HEADLESS_BROWSER=false`) shows MyColleges and BrightSpace pages with student names, which are FERPA education records. Its URL carries the noVNC password and `view_only=true` is only a client setting, so never share the page or the URL. noVNC is bound to `127.0.0.1` by default; before binding it elsewhere or setting `VNC_PUBLIC_URL`, change `SELENIUM_VNC_PASSWORD` from the public default `secret`, require authentication at your proxy (limited to the instructor) and use https (see `.env.example`)
 - Runtime log redaction, retention limits and the optional PostHog analytics are described in [docs/PRIVACY_AND_TELEMETRY.md](docs/PRIVACY_AND_TELEMETRY.md) (`poetry install -E telemetry` to enable analytics)
 
@@ -304,6 +318,21 @@ docker compose up -d selenium-chrome
 
 This starts only a `selenium/standalone-chrome` container (host ports 14444 and 17900 by default; the noVNC port 17900 is published on `127.0.0.1` only, change it with `SELENIUM_VNC_BIND`) for the `DOCKER_CHROME` browser type. With `HEADLESS_BROWSER=false`, the Take Attendance page opens on Tab snapshots, offers a live picture of that browser under Live browser (the instructor opens it when wanted) and offers Pause and Resume; see `.env.example` for `SELENIUM_VNC_BIND`, `SELENIUM_VNC_PASSWORD` and `VNC_PUBLIC_URL`. A paused run holds the grid's only browser slot and resumes by itself after 30 minutes. If a run is left stuck or its page is gone, restart the Streamlit process (`poetry run streamlit run src/cqc_streamlit_app/Home.py`; this ends the run) and free the browser slot with `docker compose -p cpcc_task_automation restart selenium-chrome` (otherwise the grid frees it after `SE_NODE_SESSION_TIMEOUT`, 600 s). There is no Dockerfile for the app itself. Port and project-name overrides come from `.env` if present.
 
+## Limits
+
+- It is a personal tool, built and used against one instructor's own courses. It has no multi-user mode, and each instructor needs their own setup.
+- It reads BrightSpace and MyColleges by browser scraping, not through an API. A change to either site's pages can break a collector until the locators are updated.
+- Live BrightSpace and MyColleges actions run under the instructor's own login, with the instructor present to approve multi-factor prompts and to review the results.
+- Attendance is written to MyColleges directly. BrightSpace grade write-back is draft-only, defaults to dry-run, and its live fill-and-save flow is marked unverified in `brightspace_writeback.py`. The app never clicks Publish or Retract. The one exception is the opt-in checkbox above (off by default), which saves with Update and so republishes a grade that was already published.
+- Withdrawals sync to the tracker is dry-run by default.
+- Model output is a draft for the instructor to read, not a final grade. The compiler gate covers only the rubric grading path.
+- `GRADE_EXAM` is not implemented in the CLI; use the Streamlit Grade Assignment page.
+- Discussion scraping is present but disabled.
+- Student data is covered by FERPA. Student submission text and code are sent to OpenRouter and the model provider it routes to, and the app asks each request for zero data retention; the instructor is responsible for confirming the FERPA basis and vendor terms. OneCompiler and OnlineGDB, used only on an instructor click (OneCompiler receives a student's code when the instructor clicks Run in OneCompiler for that student, and the instructor's solution from the Solution tab; OnlineGDB receives code only if the instructor pastes it), have no data-processing agreement and no verified FERPA status. The repository is intended to hold no student data; the PII Guard workflow is a pattern scan, not a guarantee. Where data goes, how long it is kept and how to configure logs are in `docs/PRIVACY_AND_TELEMETRY.md`.
+- Attendance is written to MyColleges live, with no dry-run and no undo in the app; recovery and re-run steps are in `docs/attendance-eva-recovery.md`.
+- To roll the code back, follow the Roll back section of `docs/RELEASING.md`. Saved grading results on the instructor's machine are reused after a code rollback until regraded.
+- Time savings have not been measured, so none are claimed.
+
 ## Support
 
 - **Issues**: [GitHub Issues](https://github.com/christopherqueenconsulting/cpcc_task_automation/issues)
@@ -320,3 +349,5 @@ Built with:
 - [OpenAI](https://openai.com/) and [OpenRouter](https://openrouter.ai/) - Model access
 - [Selenium](https://www.selenium.dev/) - Web automation
 - [LangChain Core](https://www.langchain.com/) - Type definitions and callbacks
+
+Built and maintained by [Christopher Queen Consulting](https://christopherqueenconsulting.com/?utm_source=github&utm_medium=repo&utm_campaign=cpcc_task_automation).
