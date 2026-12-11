@@ -6,7 +6,7 @@ Status (2026-12-11): active. Latest release is v1.0.0, published 2026-12-05.
 
 ## Overview
 
-**CPCC Task Automation** is a Python application for CPCC instructors. It combines browser automation (Selenium) against BrightSpace and MyColleges, LLM calls through OpenRouter or OpenAI, and a multi-page Streamlit interface.
+**CPCC Task Automation** is a Python application for CPCC instructors. It combines browser automation (Selenium) against BrightSpace and MyColleges, LLM calls through OpenRouter (direct OpenAI is used only for audio and video transcription), and a multi-page Streamlit interface.
 
 **Target Users**: College instructors at Central Piedmont Community College (CPCC), particularly those teaching programming courses.
 
@@ -71,10 +71,10 @@ Follow the interactive prompts to select an action: `TAKE_ATTENDANCE`, `GIVE_FEE
 
 ### Settings
 
-Configure these settings in `.streamlit/secrets.toml` (for local development) or environment variables (for deployment). `.env.example` lists the main variables; see `src/cqc_cpcc/utilities/env_constants.py` for the full set. The web app requires only `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `INSTRUCTOR_USERID`, and `INSTRUCTOR_PASS` (`src/cqc_streamlit_app/app_pages/settings.py`). Note that `.env.example` still lists the legacy `CQC_OPENAI_DEBUG*` names; the code reads `CQC_AI_DEBUG`, `CQC_AI_DEBUG_REDACT`, and `CQC_AI_DEBUG_SAVE_DIR`.
+Configure these settings in `.streamlit/secrets.toml` (for local development) or environment variables (for deployment). `.env.example` lists the main variables; see `src/cqc_cpcc/utilities/env_constants.py` for the full set. The web app requires only `OPENROUTER_API_KEY`, `INSTRUCTOR_USERID`, and `INSTRUCTOR_PASS`; `OPENAI_API_KEY` is optional and needed only for audio and video transcription (`src/cqc_streamlit_app/app_pages/settings.py`). Note that `.env.example` still lists the legacy `CQC_OPENAI_DEBUG*` names; the code reads `CQC_AI_DEBUG`, `CQC_AI_DEBUG_REDACT`, and `CQC_AI_DEBUG_SAVE_DIR`.
 
 ```toml
-OPENAI_API_KEY = "sk-..."              # OpenAI API key (legacy path)
+OPENAI_API_KEY = "sk-..."              # optional; audio/video transcription only
 OPENROUTER_API_KEY = "sk-..."          # OpenRouter API key (recommended)
 INSTRUCTOR_USERID = "your_username"     # MyColleges/BrightSpace username
 INSTRUCTOR_PASS = "your_password"       # MyColleges/BrightSpace password
@@ -255,13 +255,13 @@ For detailed technical documentation, see:
 - Records official attendance per course section
 
 ### AI Features
-- OpenAI client default model is `gpt-5-mini`; the Streamlit Grade Assignment page defaults to `openai/gpt-5` via OpenRouter
+- The direct OpenAI client is used only for audio and video transcription; student grading and feedback prompts go through OpenRouter. The Streamlit Grade Assignment page defaults to `openai/gpt-5` via OpenRouter
 - API usage is metered (pay per token); I have not tracked per-student cost
-- Retry logic for malformed responses: up to 3 retries in the OpenAI client and 3 total attempts in the OpenRouter client, both with a fallback plain-JSON prompt (`DEFAULT_MAX_RETRIES` in `openai_client.py` and `openrouter_client.py`)
+- Retry logic for malformed responses: 3 total attempts in the OpenRouter client, which retries the same structured request (`DEFAULT_MAX_RETRIES` in `openrouter_client.py`); the OpenAI client also has up to 3 retries, with a plain-JSON fallback prompt (`openai_client.py`)
 
 ### Security
 - Credentials are read from environment variables or `.streamlit/secrets.toml`, not from code
-- The AI debug log redacts sensitive values by default (`CQC_AI_DEBUG_REDACT=true`)
+- The AI debug log (when on) masks fields named like keys, tokens, secrets, passwords or api, plus email, SSN-shaped and phone-shaped strings (`CQC_AI_DEBUG_REDACT=true` by default), and files on disk always get student identifiers scrubbed. Both are pattern scans, not guarantees, so treat saved debug files as student records
 - Withdrawals write student data to local CSVs under `WITHDRAWALS_CSV_DIR`; that directory has no default so it is never written somewhere unexpected
 - A `PII Guard` CI workflow (`scripts/pii_guard.py`) fails the build on BrightSpace folder-name and id patterns, cpcc.edu addresses and tokens already on a hashed denylist. It is a pattern scan and does not catch an arbitrary student name
 - The Take Attendance live browser view (Docker browser, `HEADLESS_BROWSER=false`) shows MyColleges and BrightSpace pages with student names, which are FERPA education records. Its URL carries the noVNC password and `view_only=true` is only a client setting, so never share the page or the URL. noVNC is bound to `127.0.0.1` by default; before binding it elsewhere or setting `VNC_PUBLIC_URL`, change `SELENIUM_VNC_PASSWORD` from the public default `secret`, require authentication at your proxy (limited to the instructor) and use https (see `.env.example`)
@@ -328,7 +328,7 @@ This starts only a `selenium/standalone-chrome` container (host ports 14444 and 
 - Model output is a draft for the instructor to read, not a final grade. The compiler gate covers only the rubric grading path.
 - `GRADE_EXAM` is not implemented in the CLI; use the Streamlit Grade Assignment page.
 - Discussion scraping is present but disabled.
-- Student data is covered by FERPA. Student submission text and code are sent to OpenRouter and the model provider it routes to, and the app asks each request for zero data retention; the instructor is responsible for confirming the FERPA basis and vendor terms. OneCompiler and OnlineGDB, used only when the instructor clicks on a student's Code tab, have no data-processing agreement and no verified FERPA status. The repository is intended to hold no student data; the PII Guard workflow is a pattern scan, not a guarantee. Where data goes, how long it is kept and how to configure logs are in `docs/PRIVACY_AND_TELEMETRY.md`.
+- Student data is covered by FERPA. Student submission text and code are sent to OpenRouter and the model provider it routes to, and the app asks each request for zero data retention; the instructor is responsible for confirming the FERPA basis and vendor terms. OneCompiler and OnlineGDB, used only on an instructor click (OneCompiler receives a student's code when the instructor clicks Run in OneCompiler for that student, and the instructor's solution from the Solution tab; OnlineGDB receives code only if the instructor pastes it), have no data-processing agreement and no verified FERPA status. The repository is intended to hold no student data; the PII Guard workflow is a pattern scan, not a guarantee. Where data goes, how long it is kept and how to configure logs are in `docs/PRIVACY_AND_TELEMETRY.md`.
 - Attendance is written to MyColleges live, with no dry-run and no undo in the app; recovery and re-run steps are in `docs/attendance-eva-recovery.md`.
 - To roll the code back, follow the Roll back section of `docs/RELEASING.md`. Saved grading results on the instructor's machine are reused after a code rollback until regraded.
 - Time savings have not been measured, so none are claimed.
