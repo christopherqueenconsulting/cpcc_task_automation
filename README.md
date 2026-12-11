@@ -2,6 +2,8 @@
 
 > Automation for the recurring admin work of teaching programming courses at CPCC: attendance, project feedback, assignment and exam grading, and withdrawals, BrightSpace grade write-back is draft-only and the withdrawals tracker sync is dry-run by default; attendance is written directly to MyColleges.
 
+Status (2026-12-11): active. Latest release is v1.0.0, published 2026-12-05.
+
 ## Overview
 
 **CPCC Task Automation** is a Python application for CPCC instructors. It combines browser automation (Selenium) against BrightSpace and MyColleges, LLM calls through OpenRouter or OpenAI, and a multi-page Streamlit interface.
@@ -177,6 +179,18 @@ poetry run pytest --durations=5
 ./scripts/kill_selenium_drivers.sh       # Kill stuck Selenium processes
 ```
 
+## How it works
+
+The pieces, and how data moves between them:
+
+1. **Collect.** Selenium drives Chrome through BrightSpace and MyColleges, logged in as the instructor (`brightspace.py`, `my_colleges.py`, `utilities/selenium_util.py`). Multi-factor prompts are shown in the Streamlit page for the instructor to approve. There is no use of a BrightSpace API.
+2. **Fence.** Text scraped from BrightSpace, uploaded files and student programs goes into prompts between per-call random-nonce markers, so it reads as data and not as instructions (`utilities/AI/untrusted_fence.py`).
+3. **Model call.** Prompts go to OpenRouter or OpenAI, with structured outputs and retries on malformed answers (`utilities/AI/openrouter_client.py`, `openai_client.py`).
+4. **Check.** On the rubric grading path, a local compiler (`g++`/`clang++`, `javac`, Python `compile()`) decides "Does Not Compile", and a deterministic engine turns rubric results into scores (`utilities/compiler_gate.py`, `scoring/rubric_scoring_engine.py`).
+5. **Output.** Feedback is exported as Word documents. Attendance is written to MyColleges. BrightSpace grades are written back as drafts only, and the write defaults to dry-run (`utilities/brightspace_writeback.py`).
+
+The Streamlit app (`src/cqc_streamlit_app`) and the CLI (`src/cqc_cpcc/main.py`) are two front ends over the same `cqc_cpcc` package. The per-feature steps are under Features in Detail below.
+
 ## Features in Detail
 
 ### 1. Take Attendance
@@ -304,6 +318,19 @@ docker compose up -d selenium-chrome
 
 This starts only a `selenium/standalone-chrome` container (host ports 14444 and 17900 by default; the noVNC port 17900 is published on `127.0.0.1` only, change it with `SELENIUM_VNC_BIND`) for the `DOCKER_CHROME` browser type. With `HEADLESS_BROWSER=false`, the Take Attendance page opens on Tab snapshots, offers a live picture of that browser under Live browser (the instructor opens it when wanted) and offers Pause and Resume; see `.env.example` for `SELENIUM_VNC_BIND`, `SELENIUM_VNC_PASSWORD` and `VNC_PUBLIC_URL`. A paused run holds the grid's only browser slot and resumes by itself after 30 minutes. If a run is left stuck or its page is gone, restart the Streamlit process (`poetry run streamlit run src/cqc_streamlit_app/Home.py`; this ends the run) and free the browser slot with `docker compose -p cpcc_task_automation restart selenium-chrome` (otherwise the grid frees it after `SE_NODE_SESSION_TIMEOUT`, 600 s). There is no Dockerfile for the app itself. Port and project-name overrides come from `.env` if present.
 
+## Limits
+
+- It is a personal tool, built and used against one instructor's own courses. It is not a hosted service and has no multi-user mode.
+- It reads BrightSpace and MyColleges by browser scraping, not through an API. A change to either site's pages can break a collector until the locators are updated.
+- Every live action runs under the instructor's own login, with the instructor present to approve multi-factor prompts and to review the results.
+- Attendance is written to MyColleges directly. BrightSpace grade write-back is draft-only, defaults to dry-run, and its live fill-and-save flow is marked unverified in `brightspace_writeback.py`. The app never clicks Publish.
+- Withdrawals sync to the tracker is dry-run by default.
+- Model output is a draft for the instructor to read, not a final grade. The compiler gate covers only the rubric grading path.
+- `GRADE_EXAM` is not implemented in the CLI; use the Streamlit Grade Assignment page.
+- Discussion scraping is present but disabled.
+- Student data is covered by FERPA. This repository holds no student data, the PII Guard workflow checks for it, and anyone running the app is responsible for where their own output and logs go (see `docs/PRIVACY_AND_TELEMETRY.md`).
+- Time savings have not been measured, so none are claimed.
+
 ## Support
 
 - **Issues**: [GitHub Issues](https://github.com/christopherqueenconsulting/cpcc_task_automation/issues)
@@ -320,3 +347,5 @@ Built with:
 - [OpenAI](https://openai.com/) and [OpenRouter](https://openrouter.ai/) - Model access
 - [Selenium](https://www.selenium.dev/) - Web automation
 - [LangChain Core](https://www.langchain.com/) - Type definitions and callbacks
+
+Built and maintained by [Christopher Queen Consulting](https://christopherqueenconsulting.com/?utm_source=github&utm_medium=repo&utm_campaign=cpcc_task_automation).
