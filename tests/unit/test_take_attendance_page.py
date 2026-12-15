@@ -454,8 +454,9 @@ class TestAttendanceRecoveryControls:
         config = {
             "term": "Fall 2026", "course_section": "CSC-151-N855", "brightspace_course_id": "course-fixture",
             "activity_type": "assignment", "activity_id": "activity-fixture", "activity_url": "https://example.test/activity",
-            "title": "Acceptance agreement", "confirmed_due_date": "2026-10-26", "observed_due_date": "2026-10-26",
-            "eva_date": "2026-10-26", "observed_eva_date": "2026-10-26", "eva_date_source": "user_confirmed",
+            # An EVA date still ahead: past it, these controls are disabled.
+            "title": "Acceptance agreement", "confirmed_due_date": "2999-10-26", "observed_due_date": "2999-10-26",
+            "eva_date": "2999-10-26", "observed_eva_date": "2999-10-26", "eva_date_source": "user_confirmed",
         }
         ledger = AttendanceLedger()
         ledger.save_eva_activity(config)
@@ -473,7 +474,7 @@ class TestAttendanceRecoveryControls:
         try:
             saved = ledger.eva_activity("Fall 2026", "CSC-151-N855", "course-fixture")
             assert bool(saved["activity_id"]) is not detach
-            assert saved["eva_date"] == "2026-10-26"
+            assert saved["eva_date"] == "2999-10-26"
         finally:
             ledger.close()
 
@@ -505,8 +506,9 @@ class TestAttendanceRecoveryControls:
             "term": " ".join(term_for_date(old["start_date"])), "course_section": "CSC-134-N801",
             "brightspace_course_id": "course-fixture", "activity_type": "assignment",
             "activity_id": "activity-fixture", "activity_url": "https://example.test/activity",
-            "title": "Acceptance agreement", "confirmed_due_date": "2024-10-26",
-            "eva_date": "2024-10-26", "eva_date_source": "user_confirmed",
+            # An EVA date still ahead: past it, Re-run EVA is disabled.
+            "title": "Acceptance agreement", "confirmed_due_date": "2999-10-26",
+            "eva_date": "2999-10-26", "eva_date_source": "user_confirmed",
         })
         ledger.close()
         app = _app(job).run()
@@ -531,14 +533,36 @@ class TestAttendanceRecoveryControls:
             "term": "Fall 2020", "course_section": "CSC-151-N855",
             "brightspace_course_id": "course-fixture", "activity_type": "assignment",
             "activity_id": "activity-fixture", "activity_url": "https://example.test/activity",
-            "title": "Acceptance agreement", "confirmed_due_date": "2020-10-26",
-            "eva_date": "2020-10-26", "eva_date_source": "user_confirmed",
+            "title": "Acceptance agreement", "confirmed_due_date": "2999-10-26",
+            "eva_date": "2999-10-26", "eva_date_source": "user_confirmed",
         })
         ledger.close()
         app = _app(FakeJob(PHASE_AWAITING_PLAN)).run()
         next(box for box in app.checkbox if box.key == "attendance_manage_eva").check().run()
         assert not app.exception, app.exception
         assert _button(app, "Re-run EVA").disabled is True
+
+    def test_rerun_disabled_once_the_eva_date_has_passed(self):
+        from cqc_cpcc.attendance_ledger import AttendanceLedger
+        from cqc_cpcc.utilities.date import term_for_date
+
+        job = FakeJob(PHASE_AWAITING_PLAN)
+        old = job.course_information["url-old"]
+        ledger = AttendanceLedger()
+        ledger.save_eva_activity({
+            "term": " ".join(term_for_date(old["start_date"])), "course_section": "CSC-134-N801",
+            "brightspace_course_id": "course-fixture", "activity_type": "assignment",
+            "activity_id": "activity-fixture", "activity_url": "https://example.test/activity",
+            "title": "Acceptance agreement", "confirmed_due_date": "2024-10-26",
+            "eva_date": "2024-10-26", "eva_date_source": "user_confirmed",
+        })
+        ledger.close()
+        app = _app(job).run()
+        next(box for box in app.checkbox if box.key == "attendance_manage_eva").check().run()
+        assert not app.exception, app.exception
+        for label in ("Re-run EVA", "Change assignment", "Detach assignment", "Reset EVA results"):
+            assert _button(app, label).disabled is True, label
+        assert any("runs skip the EVA activity" in item.value for item in app.caption)
 
 
 @pytest.mark.unit

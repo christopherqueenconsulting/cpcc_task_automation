@@ -86,34 +86,66 @@ class TestEvaAttendanceSetup:
         assert ledger.eva_activity("Spring 2026", "CSC-151-N801", "12345")["eva_date"] == "2026-01-10"
         ledger.close()
 
-    @freeze_time("2026-02-02 17:00:00")
-    def test_first_run_after_deadline_discovers_and_confirms_assignment(self, tmp_path):
+    @freeze_time("2026-02-03 17:00:00")
+    def test_first_run_after_deadline_confirms_the_date_and_skips_the_activity(self, tmp_path):
+        # From the second day after the EVA date the activity is neither discovered
+        # nor scanned (instructor's decision, 2026-12-15); the date is still saved.
         context = self._context(eva_date_source="mycolleges")
         ledger = AttendanceLedger(str(tmp_path / "attendance.sqlite3"))
-        candidate = {
-            "activity_type": "assignment", "activity_id": "eva-1",
-            "activity_url": "https://brightspace.example/activity/eva-1",
-            "title": "Acceptance agreement", "observed_due_date": "Feb 1, 2026",
-            "observed_due_iso": "2026-02-01", "suggested": False,
-        }
         mc = MyColleges(MagicMock(), MagicMock(), ledger=ledger)
         mc._eva_setup_response = MagicMock(side_effect=[
             {"eva_date": "2026-02-01", "eva_date_source": "mycolleges"},
-            {"activity": candidate, "confirmed_due_date": "2026-02-01", "eva_date": "2026-02-01"},
         ])
-        discovery = MagicMock(scrape_problems=[], eva_activity_candidates=[candidate])
-        with patch("cqc_cpcc.my_colleges.BrightSpace_Course", return_value=discovery) as discover:
+        mc._publish_eva_status = MagicMock()
+        with patch("cqc_cpcc.my_colleges.BrightSpace_Course") as discover, \
+                patch("cqc_cpcc.my_colleges.notify_warning") as warn:
             result = mc._resolve_eva_activity(
-                context, "Spring 2026", "CSC-151-N801", ledger, DT.date(2026, 2, 2)
+                context, "Spring 2026", "CSC-151-N801", ledger, DT.date(2026, 2, 3)
             )
-        assert result["activity_id"] == "eva-1"
-        assert mc._eva_setup_response.call_count == 2
-        assert discover.call_args.kwargs["discover_eva_activities"] is True
+        assert result is None
+        discover.assert_not_called()
+        assert mc._eva_setup_response.call_count == 1
+        # No verified EVA result was ever recorded, so the skip is reported, not silent.
+        assert mc._publish_eva_status.call_args.args[2] == "incomplete"
+        warn.assert_called_once()
+        assert ledger.eva_activity("Spring 2026", "CSC-151-N801", "12345")["eva_date"] == "2026-02-01"
+        ledger.close()
+
+    @freeze_time("2026-02-03 17:00:00")
+    def test_saved_assignment_is_not_scanned_after_the_deadline(self, tmp_path):
+        context = self._context(eva_date_source="mycolleges")
+        ledger = AttendanceLedger(str(tmp_path / "attendance.sqlite3"))
+        config = {
+            "term": "Spring 2026", "course_section": "CSC-151-N801",
+            "brightspace_course_id": "12345", "activity_type": "assignment",
+            "activity_id": "eva-1", "activity_url": "https://brightspace.example/activity/eva-1",
+            "title": "Acceptance agreement", "observed_due_date": "Feb 1, 2026",
+            "confirmed_due_date": "2026-02-01", "eva_date": "2026-02-01",
+            "observed_eva_date": "2026-02-01", "eva_date_source": "mycolleges",
+        }
+        ledger.save_eva_activity(config)
+        ledger.record_eva_check("Spring 2026", "CSC-151-N801", [])  # a verified result exists
+        mc = MyColleges(MagicMock(), MagicMock(), ledger=ledger)
+        mc._eva_setup_response = MagicMock(side_effect=AssertionError("must not prompt past the deadline"))
+        mc._publish_eva_status = MagicMock()
+        with patch("cqc_cpcc.my_colleges.BrightSpace_Course") as discover:
+            result = mc._resolve_eva_activity(
+                context, "Spring 2026", "CSC-151-N801", ledger, DT.date(2026, 2, 3)
+            )
+        assert result is None
+        discover.assert_not_called()
+        mc._eva_setup_response.assert_not_called()
+        status = mc._publish_eva_status.call_args.args
+        assert status[1]["activity_id"] == "eva-1"
+        assert status[2] == "skipped"
         assert ledger.eva_activity("Spring 2026", "CSC-151-N801", "12345")["activity_id"] == "eva-1"
         ledger.close()
 
+    @pytest.mark.parametrize("today", [DT.date(2026, 2, 1), DT.date(2026, 2, 2)])
     @freeze_time("2026-02-02 17:00:00")
-    def test_saved_assignment_is_freshly_discovered_on_every_post_deadline_rerun(self, tmp_path):
+    def test_saved_assignment_is_still_scanned_through_the_day_after_the_eva_date(self, tmp_path, today):
+        # The day after the EVA date still scans, so completions late on the census
+        # day are read once that day has closed.
         context = self._context(eva_date_source="mycolleges")
         ledger = AttendanceLedger(str(tmp_path / "attendance.sqlite3"))
         config = {
@@ -130,13 +162,11 @@ class TestEvaAttendanceSetup:
         mc._eva_setup_response = MagicMock(side_effect=AssertionError("unchanged selection should be reused"))
         discovery = MagicMock(scrape_problems=[], eva_activity_candidates=[candidate])
         with patch("cqc_cpcc.my_colleges.BrightSpace_Course", return_value=discovery) as discover:
-            for _ in range(2):
-                result = mc._resolve_eva_activity(
-                    context, "Spring 2026", "CSC-151-N801", ledger, DT.date(2026, 2, 2)
-                )
-                assert result["activity_id"] == "eva-1"
-        assert discover.call_count == 2
-        mc._eva_setup_response.assert_not_called()
+            result = mc._resolve_eva_activity(
+                context, "Spring 2026", "CSC-151-N801", ledger, today
+            )
+        assert result["activity_id"] == "eva-1"
+        assert discover.call_count == 1
         ledger.close()
 
     def test_deadline_passing_during_confirmation_does_not_cancel_activity(self, tmp_path):

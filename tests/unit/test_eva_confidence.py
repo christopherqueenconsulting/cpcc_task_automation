@@ -228,3 +228,62 @@ def test_census_check_exception_supersedes_previous_verified_results(ledger):
         )
     assert ledger.latest_eva_check_status(TERM, SECTION) == "incomplete"
     assert mc._publish_eva_status.call_args.args[2] == "incomplete"
+
+
+def _past_eva_run(ledger, outcome, plan=None):
+    """One collect+mark run two days after the EVA date: the EVA activity is skipped."""
+    mc = _mc(ledger, {"1000001": 0})
+    context = _context()
+    mc.current_tab = "sis"
+    mc._open_course_context = MagicMock(return_value=context)
+    mc._brightspace_course_id = lambda _url: CONFIG["brightspace_course_id"]
+    mc._resolve_eva_activity = MagicMock(return_value=None)
+    mc._record_course_attendance = MagicMock(return_value=outcome)
+    mc._revalidate_census_dates = MagicMock(return_value=True)
+    mc._publish_eva_status = MagicMock()
+    bsc = SimpleNamespace(eva_collection_result=None, scrape_problems=[])
+    with patch("cqc_cpcc.my_colleges.BrightSpace_Course", return_value=bsc), \
+            patch("cqc_cpcc.my_colleges.notify_eva_flags"):
+        mc._process_single_course(
+            context.course_url, {"name": context.course_name},
+            plan or RunPlan(course_urls=[context.course_url]),
+            collect_attendance=True, mark_attendance=True, collect_withdrawals=False, force_withdrawals=False,
+        )
+    return mc
+
+
+@freeze_time("2026-10-28 16:00:00")
+def test_past_eva_no_attendance_check_still_flags_without_an_eva_scan(ledger):
+    """2026-12-15: skipping the EVA scan must not drop the past-EVA no-attendance flags."""
+    mc = _past_eva_run(ledger, AttendanceOutcome(run_status="complete"))
+    assert ledger.latest_eva_check_status(TERM, SECTION) == "verified"
+    flags = ledger.latest_eva_flags(TERM, SECTION)
+    assert [flag["student_id"] for flag in flags] == ["1000001"]
+    assert [flag.past_eva for flag in mc.eva_flags] == [True]
+    # The census dates are re-read in MyColleges in place of the skipped scan.
+    mc._revalidate_census_dates.assert_called_once()
+
+
+@freeze_time("2026-10-28 16:00:00")
+def test_past_eva_check_is_not_definitive_when_the_attendance_run_is_incomplete(ledger):
+    mc = _past_eva_run(ledger, AttendanceOutcome(run_status="incomplete"))
+    assert ledger.latest_eva_check_status(TERM, SECTION) == "incomplete"
+    assert ledger.latest_eva_flags(TERM, SECTION) == []
+    assert mc.eva_flags == []
+
+
+@pytest.mark.parametrize("start,end,collection_date,covered", [
+    (DT.date(2026, 10, 1), DT.date(2026, 10, 26), DT.date(2026, 10, 28), True),   # course start to EVA
+    (DT.date(2026, 10, 2), DT.date(2026, 10, 26), DT.date(2026, 10, 28), False),  # misses course start
+    (DT.date(2026, 10, 1), DT.date(2026, 10, 25), DT.date(2026, 10, 28), False),  # stops before EVA
+    (DT.date(2026, 10, 1), DT.date(2026, 10, 20), DT.date(2026, 10, 20), True),   # EVA still ahead
+    (DT.date(2026, 10, 1), DT.date(2026, 10, 25), None, False),                   # today stands in
+])
+@freeze_time("2026-10-28 16:00:00")
+def test_census_window_covered_for_a_bounded_range(start, end, collection_date, covered):
+    bsc = SimpleNamespace(attendance_start_bound=start, date_range_end=end, collection_date=collection_date)
+    assert MyColleges._census_window_covered(_context(), bsc) is covered
+
+
+def test_census_window_covered_for_an_unbounded_range():
+    assert MyColleges._census_window_covered(_context(), SimpleNamespace()) is True

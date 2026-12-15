@@ -430,6 +430,55 @@ class TestRecordCourseAttendance:
         assert [m["outcome"] for m in ledger.latest_count_mismatches(TERM, SECTION)] == [
             "mycolleges_higher"]
 
+    def test_incomplete_eva_scan_does_not_hold_back_a_clean_run(self, ledger):
+        # 2026-12-15: a fully verified course stayed incomplete only because the EVA
+        # scan failed, so every run re-checked it from the course start.
+        mc = _my_colleges(FakeAttendancePage(), ledger, totals={"1000001": 2, "1000002": 1})
+        course = _course(self.RECORDS)
+        course.eva_activity_id = "eva-1"
+        course.eva_collection_result = EVACompletionResult(
+            "incomplete", {}, pages_read=1, rows_read=2, error_code="pagination_transition_unverified",
+        )
+        outcome = self._record(mc, ledger, course)
+        assert outcome.run_status == RUN_COMPLETE
+        assert self._state(ledger)["last_run_status"] == RUN_COMPLETE
+        assert ledger.lookback_start(TERM, SECTION, COURSE_START)[0] == DT.date(2026, 8, 24)
+        notes = ledger._conn.execute("SELECT notes FROM runs ORDER BY rowid DESC LIMIT 1").fetchone()[0]
+        assert "EVA collection incomplete" in notes
+
+    def test_unmatched_eva_completions_do_not_hold_back_a_clean_run(self, ledger):
+        mc = _my_colleges(FakeAttendancePage(), ledger, totals={"1000001": 2, "1000002": 1})
+        course = _course(self.RECORDS)
+        course.eva_activity_id = "eva-1"
+        course.eva_collection_result = EVACompletionResult(
+            "complete", {"08-18-2026": ["9999999"]}, pages_read=1, rows_read=1,
+        )
+        course.eva_attendance_records = course.eva_collection_result.records
+        outcome = self._record(mc, ledger, course)
+        assert outcome.eva_unmatched == 1
+        assert outcome.activity_unmatched == 0
+        assert self._state(ledger)["last_run_status"] == RUN_COMPLETE
+
+    def test_unmatched_ordinary_activity_keeps_the_run_incomplete(self, ledger):
+        records = {**self.RECORDS, "08-21-2026": ["9999999"]}
+        mc = _my_colleges(FakeAttendancePage(), ledger, totals={"1000001": 2, "1000002": 1})
+        outcome = self._record(mc, ledger, _course(records))
+        assert outcome.activity_unmatched == 1
+        assert self._state(ledger)["last_run_status"] == RUN_INCOMPLETE
+        assert ledger.lookback_start(TERM, SECTION, COURSE_START)[0] == COURSE_START.date()
+
+    def test_ordinary_unmatched_identical_to_an_eva_one_still_counts(self, ledger):
+        mc = _my_colleges(FakeAttendancePage(), ledger, totals={"1000001": 2, "1000002": 1})
+        course = _course({**self.RECORDS, "08-18-2026": ["9999999"]})
+        course.eva_activity_id = "eva-1"
+        course.eva_collection_result = EVACompletionResult(
+            "complete", {"08-18-2026": ["9999999"]}, pages_read=1, rows_read=1,
+        )
+        course.eva_attendance_records = course.eva_collection_result.records
+        outcome = self._record(mc, ledger, course)
+        assert outcome.activity_unmatched == 1
+        assert self._state(ledger)["last_run_status"] == RUN_INCOMPLETE
+
     def test_a_crash_mid_run_leaves_the_course_incomplete(self, ledger):
         ledger.update_course_state(TERM, SECTION, run_status=RUN_COMPLETE,
                                    window_end=DT.date(2026, 8, 23))
