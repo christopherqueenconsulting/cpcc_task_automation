@@ -40,7 +40,7 @@ def eva_scan_closed(eva_date: DT.date, today: DT.date) -> bool:
     return today > eva_date + DT.timedelta(days=EVA_SCAN_GRACE_DAYS)
 
 
-ACTION_WITHDRAW ="Withdraw (never attended) or confirm attendance"
+ACTION_WITHDRAW = "Withdraw (never attended) or confirm attendance"
 ACTION_RERUN = "BrightSpace shows activity not recorded yet: re-run attendance"
 ACTION_WATCH = "No attendance yet: follow up before EVA"
 
