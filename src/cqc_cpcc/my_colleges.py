@@ -44,6 +44,7 @@ from cqc_cpcc.attendance_ledger import (
 from cqc_cpcc.brightspace import BrightSpace_Course
 from cqc_cpcc.eva_check import (
     EvaFlag,
+    eva_scan_closed,
     flag_no_attendance,
     notify_eva_flags,
     print_eva_block,
@@ -116,6 +117,9 @@ class AttendanceOutcome:
     missing: list = field(default_factory=list)
     # EVA completions that did not map to exactly one roster row.
     eva_unmatched: int = 0
+    # Ordinary (non-EVA) activity entries that matched no roster row. Only these
+    # keep the attendance run incomplete; EVA problems are reported on the EVA status.
+    activity_unmatched: int = 0
     # Writes MyColleges refused with "Unable to update student attendance".
     update_errors: int = 0
     # True when refusals reached UPDATE_ERRORS_TO_SKIP_COURSE and the rest was skipped.
@@ -285,6 +289,28 @@ class MyColleges:
         eva_date = self._confirm_eva_date(context, saved, source, today,
                                            term, section, ledger, course_id)
         if eva_date is None:
+            return None
+        if eva_scan_closed(eva_date, today):
+            # Past the census date the EVA activity is not scanned (instructor's
+            # decision, 2026-12-15): ordinary attendance and the no-attendance check go
+            # on without it. Evidence from earlier complete scans stays in the ledger.
+            logger.info("EVA date %s for %s has passed; skipping the EVA activity check.",
+                        eva_date.isoformat(), section)
+            config = {**(saved or {}), "eva_date": eva_date.isoformat()}
+            if ledger.latest_eva_check_status(term, section) == "verified":
+                self._publish_eva_status(
+                    context, config, "skipped",
+                    "EVA date %s has passed; the EVA activity is not checked" % eva_date.isoformat(),
+                )
+            else:
+                notify_warning(
+                    "EVA date passed for %s before a verified EVA result; completions of the "
+                    "EVA activity may not be in MyColleges. Check them there." % context.course_name)
+                self._publish_eva_status(
+                    context, config, "incomplete",
+                    "EVA date %s passed before a verified EVA result; the EVA activity is no "
+                    "longer checked, so check its completions in MyColleges" % eva_date.isoformat(),
+                )
             return None
         today = DT.datetime.now(ZoneInfo("America/New_York")).date()
         if today < convert_date_to_datetime(context.course_start_date).date():
@@ -1272,15 +1298,18 @@ class MyColleges:
             # EVA rows are already pending in the ledger. Do not merge them into
             # ordinary activity: that would invent independent support on reset.
 
+        activity_unmatched: set[tuple[DT.date, str]] = set()
         for record_date, names in pending_by_name.items():
             for name in names:
                 student_id = self._match_student_id(name, roster)
                 if student_id is None:
                     unmatched = (record_date, alias(name))
+                    activity_unmatched.add(unmatched)
                     if unmatched not in outcome.unmatched:
                         outcome.unmatched.append(unmatched)
                     continue
                 ledger.upsert_expected(term, section, student_id, record_date)
+        outcome.activity_unmatched = len(activity_unmatched)
 
         if outcome.unmatched:
             logger.warning(
@@ -1588,17 +1617,22 @@ class MyColleges:
                     notes.append("MyColleges refused %d update(s)%s" % (
                         outcome.update_errors,
                         "; rest of course skipped" if outcome.updates_down else ""))
-                if outcome.unmatched:
+                if outcome.activity_unmatched:
                     notes.append("unmatched activity")
                 reconciliation = ledger.eva_reconciliation(term, section)
                 if reconciliation:
                     notes.append("prior EVA attendance requires reconciliation")
+                # A failed or unmatched EVA scan writes no EVA rows and is reported on the
+                # EVA status. It must not hold back ordinary attendance: until the EVA date
+                # passes, the next EVA scan reads the whole course-start-to-census window
+                # again, whatever the checkpoint.
                 eva_result = getattr(bsc, "eva_collection_result", None)
-                eva_incomplete = eva_result is not None and not eva_result.complete
-                if eva_incomplete:
-                    notes.append("EVA collection incomplete")
+                if eva_result is not None and not eva_result.complete:
+                    notes.append("EVA collection incomplete (does not block attendance)")
+                if outcome.eva_unmatched:
+                    notes.append("EVA completions unmatched (does not block attendance)")
                 if not scrape_problems and counts_lower is False and not outcome.update_errors \
-                        and not outcome.unmatched and not eva_incomplete \
+                        and not outcome.activity_unmatched \
                         and not reconciliation \
                         and not ledger.outstanding(term, section):
                     run_status = RUN_COMPLETE
@@ -1666,6 +1700,18 @@ class MyColleges:
                 ledger.set_status(term, section, entry["student_id"], day, STATUS_PENDING,
                                   "Census attendance requires fresh verification in MyColleges")
         return verified
+
+    @staticmethod
+    def _census_window_covered(context: CourseContext, bsc: BrightSpace_Course) -> bool:
+        """True when this run's attendance range covered course start through the EVA cutoff."""
+        if not isinstance(getattr(bsc, "attendance_start_bound", None), DT.date):
+            return True
+        course_start = convert_date_to_datetime(context.course_start_date).date()
+        collection_date = getattr(bsc, "collection_date", None)
+        if not isinstance(collection_date, DT.date):
+            collection_date = DT.datetime.now(ZoneInfo("America/New_York")).date()
+        eva_cutoff = min(context.eva_date, collection_date)
+        return bsc.attendance_start_bound <= course_start and bsc.date_range_end >= eva_cutoff
 
     def _check_eva_attendance(
             self, context: CourseContext, ledger: AttendanceLedger, term: str, section: str,
@@ -1783,6 +1829,8 @@ class MyColleges:
         section = context.course_name.split(":")[0].strip()
         ledger = None
         eva_activity = None
+        # True when the EVA activity was not scanned because its EVA date has passed.
+        eva_scan_skipped = False
         window_start = convert_date_to_datetime(context.course_start_date).date()
         if collect_attendance or mark_attendance:
             ledger = self._get_ledger()
@@ -1797,6 +1845,8 @@ class MyColleges:
                     saved = ledger.eva_activity(term, section, self._brightspace_course_id(context.course_url))
                     if saved and saved.get("eva_date"):
                         context.eva_date = DT.date.fromisoformat(saved["eva_date"])
+                        # Only a confirmed EVA date counts, never an estimate.
+                        eva_scan_skipped = eva_scan_closed(context.eva_date, today)
             window_start, reason = ledger.lookback_start(
                 term, section, context.course_start_date,
                 force_full_recheck=plan.full_recheck,
@@ -1880,7 +1930,7 @@ class MyColleges:
                     )
                 elif not plan.write_attendance:
                     result, detail = "pending", "Dry run; SIS was not changed"
-                elif attendance_outcome.unmatched:
+                elif attendance_outcome.eva_unmatched:
                     result, detail = "incomplete", "Some completion names did not match the roster"
                 elif ledger.eva_reconciliation(term, section):
                     result, detail = "incomplete", "Prior EVA attendance requires reconciliation in MyColleges"
@@ -1892,23 +1942,21 @@ class MyColleges:
                     result, detail = "incomplete", "Attendance verification or count cross-check is incomplete"
                 else:
                     result, detail = "verified", "EVA collection and attendance write completed"
-                    course_start = convert_date_to_datetime(context.course_start_date).date()
-                    collection_date = getattr(bsc, "collection_date", None)
-                    if not isinstance(collection_date, DT.date):
-                        collection_date = DT.datetime.now(ZoneInfo("America/New_York")).date()
-                    eva_cutoff = min(context.eva_date, collection_date)
-                    bounded_range = isinstance(getattr(bsc, "attendance_start_bound", None), DT.date)
-                    coverage_complete = not bounded_range or (
-                        bsc.attendance_start_bound <= course_start and bsc.date_range_end >= eva_cutoff
-                    )
+                    coverage_complete = self._census_window_covered(context, bsc)
                     if not coverage_complete:
                         result, detail = "pending", (
                             "Selected attendance range completed; course-wide EVA missing check is "
                             "pending until SIS dates outside the selected range are verified"
                         )
+            elif eva_scan_skipped and plan.write_attendance and not bsc.scrape_problems \
+                    and attendance_outcome.run_status == RUN_COMPLETE:
+                # No EVA scan past the census date, but the no-attendance check still
+                # runs on the ledger and MyColleges, re-reading the census dates there.
+                coverage_complete = self._census_window_covered(context, bsc)
             try:
                 self._check_eva_attendance(context, ledger, term, section,
-                                           coverage_complete=coverage_complete)
+                                           coverage_complete=coverage_complete,
+                                           verify_sis_dates=eva_scan_skipped and coverage_complete)
                 if eva_activity:
                     if coverage_complete and ledger.latest_eva_check_status(term, section) != "verified":
                         result, detail = "incomplete", "Historical attendance could not be fully verified; review MyColleges"

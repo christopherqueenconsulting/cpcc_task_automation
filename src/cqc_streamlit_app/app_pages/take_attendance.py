@@ -240,18 +240,32 @@ def eva_management_section(job: AttendanceJob, selected_courses: list[str]) -> N
         st.caption("Due: %s · EVA cutoff: %s" % (
             config.get("confirmed_due_date") or "Not confirmed", config["eva_date"]))
         st.caption("Last EVA check: %s" % (config.get("check_status") or "Not checked"))
-        st.caption("EVA can run after the cutoff. Every run reads fresh activity through the "
-                   "EVA date. Select this course above before continuing.")
+        from cqc_cpcc.eva_check import eva_scan_closed
+
+        # Past the cutoff no run scans the EVA activity again, so a change or reset
+        # could never be followed by the fresh scan it relies on.
+        past_cutoff = eva_scan_closed(DT.date.fromisoformat(config["eva_date"]),
+                                      DT.datetime.now(ZoneInfo("America/New_York")).date())
+        closed_help = "The EVA date has passed; runs no longer check the EVA activity."
+        st.caption("The EVA date has passed, so runs skip the EVA activity; ordinary attendance "
+                   "and the no-attendance check still run." if past_cutoff else
+                   "Every run reads fresh activity through the EVA date. From the second day "
+                   "after the EVA date, runs skip the EVA activity. Select this course above "
+                   "before continuing.")
         change, detach, rerun, reset = st.columns(4)
-        change_clicked = change.button("Change assignment", key="attendance_eva_change")
-        detach_clicked = detach.button("Detach assignment", key="attendance_eva_detach")
+        change_clicked = change.button("Change assignment", key="attendance_eva_change",
+                                       disabled=past_cutoff, help=closed_help if past_cutoff else None)
+        detach_clicked = detach.button("Detach assignment", key="attendance_eva_detach",
+                                       disabled=past_cutoff, help=closed_help if past_cutoff else None)
         matching_url = _eva_course_url(config, job.course_information)
         rerun_clicked = rerun.button(
-            "Re-run EVA", key="attendance_eva_rerun", disabled=matching_url is None,
-            help="Select this course for a fresh run using the options below." if matching_url
+            "Re-run EVA", key="attendance_eva_rerun", disabled=matching_url is None or past_cutoff,
+            help=closed_help if past_cutoff
+            else "Select this course for a fresh run using the options below." if matching_url
             else "This saved course could not be uniquely matched to the signed-in course list.",
         )
-        reset_clicked = reset.button("Reset EVA results", key="attendance_eva_reset")
+        reset_clicked = reset.button("Reset EVA results", key="attendance_eva_reset",
+                                     disabled=past_cutoff, help=closed_help if past_cutoff else None)
         if change_clicked or detach_clicked or reset_clicked:
             ledger.reset_eva_activity(
                 config["term"], config["course_section"], config["brightspace_course_id"],

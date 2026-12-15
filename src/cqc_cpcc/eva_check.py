@@ -29,7 +29,18 @@ from cqc_cpcc.utilities.logger import logger
 PHASE_BEFORE_EVA = "before_eva"
 PHASE_PAST_EVA = "past_eva"
 
-ACTION_WITHDRAW = "Withdraw (never attended) or confirm attendance"
+# Runs scan the EVA activity through the day after the EVA date, so one run sees the
+# whole census day; from the second day after it the scan is skipped (instructor's
+# decision, 2026-12-15).
+EVA_SCAN_GRACE_DAYS = 1
+
+
+def eva_scan_closed(eva_date: DT.date, today: DT.date) -> bool:
+    """True once runs no longer scan the EVA activity for this EVA date."""
+    return today > eva_date + DT.timedelta(days=EVA_SCAN_GRACE_DAYS)
+
+
+ACTION_WITHDRAW ="Withdraw (never attended) or confirm attendance"
 ACTION_RERUN = "BrightSpace shows activity not recorded yet: re-run attendance"
 ACTION_WATCH = "No attendance yet: follow up before EVA"
 

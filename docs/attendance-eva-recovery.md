@@ -16,9 +16,11 @@ Submission-result pages are traversed automatically. If the activity inventory
 itself has additional pages, the scan reports incomplete and cannot advance the
 checkpoint; make the full activity list available before retrying.
 
-Without verified history, collection starts at course start. Failed scans, unmatched
-students, count mismatches, unresolved EVA reconciliation, or unverified writes leave
-the run incomplete. A recovery run rechecks from course start and verifies supported
+Without verified history, collection starts at course start. Failed ordinary activity
+scans, unmatched students on ordinary activity, count mismatches, unresolved EVA
+reconciliation, or unverified writes leave the run incomplete. An EVA scan that fails, or
+whose completions do not match the roster, writes no EVA rows and is shown on the EVA
+status only: it never makes the attendance run incomplete (2026-12-15). A recovery run rechecks from course start and verifies supported
 attendance again. Choose an inclusive attendance start and end date to reprocess a
 bounded window. Only selected dates are written or revalidated in MyColleges; ledger
 work outside the range remains pending, and the completed-through checkpoint cannot
@@ -41,12 +43,22 @@ Enable **Manage saved EVA activities**, then choose the saved course.
 - **Detach assignment** clears the activity while retaining the confirmed census date.
 - **Reset EVA results** retains the activity and census date, invalidates derived EVA
   results, and requires a fresh collection.
-- **Re-run EVA** prepares a fresh collection using the saved assignment and cutoff.
+- **Re-run EVA** prepares a fresh collection using the saved assignment and cutoff. It
+  and the three controls above are disabled from the second day after the EVA date,
+  because runs then skip the EVA activity.
   Continue with the desired attendance write/dry-run options.
 
-EVA setup and collection remain available after the deadline. Each EVA collection
-reads the full course-start-to-census window, independently of the ordinary attendance
-checkpoint. Ordinary activity selection still includes due dates within the attendance
+EVA collection runs through the day after the EVA (census) date, so one run reads the
+whole census day after it has closed. From the second day after the EVA date, a run
+still confirms the EVA date if needed, but does not discover or scan the EVA activity,
+and ordinary attendance continues. The EVA status then reads **skipped** when a verified
+EVA result was recorded earlier, or **incomplete** (with a warning to check the activity's
+completions in MyColleges) when none was. EVA evidence from earlier complete scans stays
+in the ledger. The no-attendance check still runs after a complete, full-range attendance
+run: it re-reads the census dates in MyColleges in place of the scan and reports past-EVA
+students. Change, Detach, Reset and Re-run are disabled past that point, because no
+fresh scan would follow them. Each EVA collection reads the full course-start-to-census window, independently of the
+ordinary attendance checkpoint. Ordinary activity selection still includes due dates within the attendance
 window, including its boundaries. Selecting an activity for EVA does not exclude it
 from ordinary attendance. Actual completion dates determine EVA qualification; activity
 after the census cutoff does not qualify simply because the process ran later.
