@@ -5,6 +5,8 @@ summarised from `git log` and merged pull request titles on `master`; nothing el
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-15
+
 - Attendance: a failed EVA scan no longer marks the course's attendance run incomplete. A run that verified every entry (owner's log, 2026-12-15: 358 expected, 358 verified, 0 failed, 0 unmatched) was still marked incomplete with "EVA collection incomplete", so every later run re-checked the course from its start. Now only ordinary attendance decides whether a run is complete: an incomplete EVA scan, or EVA completions that match no roster row, write no EVA rows and are shown on the EVA status and in the run notes. Unmatched ordinary activity still keeps the run incomplete (new `AttendanceOutcome.activity_unmatched`).
 - Attendance: the EVA activity is no longer scanned from the second day after the EVA (census) date (owner's ruling, 2026-12-15). Runs still scan on the day after it, so completions late on the census day are read once that day has closed (`eva_check.EVA_SCAN_GRACE_DAYS = 1`). After that, ordinary attendance continues without the EVA scan, and the no-attendance check still runs after a complete, full-range run, re-reading the census dates in MyColleges in place of the scan, so past-EVA students are still reported. If no verified EVA result was recorded before then, the EVA status reads incomplete with a warning to check the activity's completions in MyColleges. On the Take Attendance page, Change assignment, Detach assignment, Reset EVA results and Re-run EVA are disabled from that point, because no fresh scan would follow them. Covered by unit tests; not yet confirmed by a live run. Rollback: `git revert` the merge commit (no data or configuration change).
 
