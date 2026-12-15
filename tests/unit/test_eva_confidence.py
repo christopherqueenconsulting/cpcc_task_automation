@@ -270,3 +270,20 @@ def test_past_eva_check_is_not_definitive_when_the_attendance_run_is_incomplete(
     assert ledger.latest_eva_check_status(TERM, SECTION) == "incomplete"
     assert ledger.latest_eva_flags(TERM, SECTION) == []
     assert mc.eva_flags == []
+
+
+@pytest.mark.parametrize("start,end,collection_date,covered", [
+    (DT.date(2026, 10, 1), DT.date(2026, 10, 26), DT.date(2026, 10, 28), True),   # course start to EVA
+    (DT.date(2026, 10, 2), DT.date(2026, 10, 26), DT.date(2026, 10, 28), False),  # misses course start
+    (DT.date(2026, 10, 1), DT.date(2026, 10, 25), DT.date(2026, 10, 28), False),  # stops before EVA
+    (DT.date(2026, 10, 1), DT.date(2026, 10, 20), DT.date(2026, 10, 20), True),   # EVA still ahead
+    (DT.date(2026, 10, 1), DT.date(2026, 10, 25), None, False),                   # today stands in
+])
+@freeze_time("2026-10-28 16:00:00")
+def test_census_window_covered_for_a_bounded_range(start, end, collection_date, covered):
+    bsc = SimpleNamespace(attendance_start_bound=start, date_range_end=end, collection_date=collection_date)
+    assert MyColleges._census_window_covered(_context(), bsc) is covered
+
+
+def test_census_window_covered_for_an_unbounded_range():
+    assert MyColleges._census_window_covered(_context(), SimpleNamespace()) is True
