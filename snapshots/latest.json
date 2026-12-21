@@ -94,14 +94,14 @@
     "canonical_slug": "anthropic/claude-4.1-opus-20250805",
     "completion": "0.000075",
     "created": 1754411591,
-    "expiration_date": null,
+    "expiration_date": "2027-01-08",
     "prompt": "0.000015"
   },
   "anthropic/claude-opus-4.1:batch": {
     "canonical_slug": "anthropic/claude-4.1-opus-20250805",
     "completion": "0.0000375",
     "created": 1754411591,
-    "expiration_date": null,
+    "expiration_date": "2026-12-28",
     "prompt": "0.0000075"
   },
   "anthropic/claude-opus-4.5": {
@@ -241,7 +241,7 @@
     "canonical_slug": "google/gemini-2.5-flash-image",
     "completion": "0.0000025",
     "created": 1759870431,
-    "expiration_date": null,
+    "expiration_date": "2027-03-15",
     "prompt": "0.0000003"
   },
   "google/gemini-2.5-flash-lite": {
@@ -255,7 +255,7 @@
     "canonical_slug": "google/gemini-2.5-pro-preview-06-05",
     "completion": "0.00001",
     "created": 1749137257,
-    "expiration_date": null,
+    "expiration_date": "2026-12-28",
     "prompt": "0.00000125"
   },
   "google/gemini-3-flash-preview": {
@@ -283,7 +283,7 @@
     "canonical_slug": "google/gemini-3-pro-image-preview-20251120",
     "completion": "0.000012",
     "created": 1763653797,
-    "expiration_date": null,
+    "expiration_date": "2026-12-28",
     "prompt": "0.000002"
   },
   "google/gemini-3.1-flash-image": {
@@ -297,7 +297,7 @@
     "canonical_slug": "google/gemini-3.1-flash-image-preview-20260226",
     "completion": "0.000003",
     "created": 1772119558,
-    "expiration_date": null,
+    "expiration_date": "2026-12-28",
     "prompt": "0.0000005"
   },
   "google/gemini-3.1-flash-lite": {
@@ -325,7 +325,7 @@
     "canonical_slug": "google/gemini-3.1-flash-lite-preview-20260303",
     "completion": "0.0000015",
     "created": 1772512673,
-    "expiration_date": null,
+    "expiration_date": "2026-12-28",
     "prompt": "0.00000025"
   },
   "google/gemini-3.1-flash-lite:batch": {
@@ -388,28 +388,28 @@
     "canonical_slug": "google/gemini-3.6-flash-20260721",
     "completion": "0.00000375",
     "created": 1784646733,
-    "expiration_date": null,
+    "expiration_date": "2027-01-28",
     "prompt": "0.00000075"
   },
   "google/gemini-3.6-flash:batch": {
     "canonical_slug": "google/gemini-3.6-flash-20260721",
     "completion": "0.000001875",
     "created": 1784646733,
-    "expiration_date": null,
+    "expiration_date": "2027-01-28",
     "prompt": "0.000000375"
   },
   "google/gemini-3.7-flash": {
     "canonical_slug": "google/gemini-3.7-flash-20260813",
     "completion": "0.00000375",
     "created": 1786640581,
-    "expiration_date": null,
+    "expiration_date": "2027-01-28",
     "prompt": "0.00000075"
   },
   "google/gemini-3.7-flash:batch": {
     "canonical_slug": "google/gemini-3.7-flash-20260813",
     "completion": "0.000001875",
     "created": 1786640581,
-    "expiration_date": null,
+    "expiration_date": "2027-01-28",
     "prompt": "0.000000375"
   },
   "google/gemini-3.8-flash": {
@@ -482,6 +482,20 @@
     "expiration_date": null,
     "prompt": "0.0000015"
   },
+  "google/gemini-helium": {
+    "canonical_slug": "google/gemini-helium-20261218",
+    "completion": "0.0000075",
+    "created": 1797612338,
+    "expiration_date": null,
+    "prompt": "0.0000015"
+  },
+  "google/gemini-helium:batch": {
+    "canonical_slug": "google/gemini-helium-20261218",
+    "completion": "0.00000375",
+    "created": 1797612338,
+    "expiration_date": null,
+    "prompt": "0.00000075"
+  },
   "google/gemini-nano-banana-2.1": {
     "canonical_slug": "google/gemini-nano-banana-2.1-20261006",
     "completion": "0.0000075",
@@ -547,10 +561,10 @@
   },
   "google/gemma-4-26b-a4b-it": {
     "canonical_slug": "google/gemma-4-26b-a4b-it-20260403",
-    "completion": "0.00000027",
+    "completion": "0.000000225",
     "created": 1775227989,
     "expiration_date": null,
-    "prompt": "0.00000009"
+    "prompt": "0.000000075"
   },
   "google/gemma-4-26b-a4b-it:free": {
     "canonical_slug": "google/gemma-4-26b-a4b-it-20260403",
@@ -601,6 +615,13 @@
     "expiration_date": null,
     "prompt": "0"
   },
+  "google/lyria-4": {
+    "canonical_slug": "google/lyria-4-20261215",
+    "completion": "0",
+    "created": 1797376078,
+    "expiration_date": null,
+    "prompt": "0"
+  },
   "openai/gpt-4.1": {
     "canonical_slug": "openai/gpt-4.1-2025-04-14",
     "completion": "0.000008",
@@ -612,14 +633,14 @@
     "canonical_slug": "openai/gpt-4.1-mini-2025-04-14",
     "completion": "0.0000016",
     "created": 1744651381,
-    "expiration_date": null,
+    "expiration_date": "2027-01-14",
     "prompt": "0.0000004"
   },
   "openai/gpt-4.1-mini:batch": {
     "canonical_slug": "openai/gpt-4.1-mini-2025-04-14",
     "completion": "0.0000008",
     "created": 1744651381,
-    "expiration_date": null,
+    "expiration_date": "2027-01-14",
     "prompt": "0.0000002"
   },
   "openai/gpt-4.1-nano": {
@@ -696,7 +717,7 @@
     "canonical_slug": "openai/gpt-5-2025-08-07",
     "completion": "0.00001",
     "created": 1754587413,
-    "expiration_date": null,
+    "expiration_date": "2027-02-09",
     "prompt": "0.00000125"
   },
   "openai/gpt-5-mini": {
@@ -710,7 +731,7 @@
     "canonical_slug": "openai/gpt-5-nano-2025-08-07",
     "completion": "0.0000004",
     "created": 1754587402,
-    "expiration_date": null,
+    "expiration_date": "2027-02-09",
     "prompt": "0.00000005"
   },
   "openai/gpt-5.1": {
@@ -1193,14 +1214,14 @@
     "canonical_slug": "openai/gpt-audio",
     "completion": "0.00001",
     "created": 1768862569,
-    "expiration_date": null,
+    "expiration_date": "2027-01-20",
     "prompt": "0.0000025"
   },
   "openai/gpt-audio-mini": {
     "canonical_slug": "openai/gpt-audio-mini",
     "completion": "0.0000024",
     "created": 1768859419,
-    "expiration_date": null,
+    "expiration_date": "2027-01-20",
     "prompt": "0.0000006"
   },
   "openai/gpt-chat-latest": {
@@ -1212,10 +1233,10 @@
   },
   "openai/gpt-oss-120b": {
     "canonical_slug": "openai/gpt-oss-120b",
-    "completion": "0.00000036",
+    "completion": "0.00000017",
     "created": 1754414231,
     "expiration_date": null,
-    "prompt": "0.00000009"
+    "prompt": "0.000000037"
   },
   "openai/gpt-oss-120b:batch": {
     "canonical_slug": "openai/gpt-oss-120b",
