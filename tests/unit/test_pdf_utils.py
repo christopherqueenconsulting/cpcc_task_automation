@@ -165,7 +165,7 @@ class TestPdfExtraction:
 
 
 # Synthetic rubric (no real exam or student data): category cells are merged
-# (PumpkinRow spans 3 rows, Demo 2) and the last row is a total.
+# (Widget class spans 3 rows, Demo program 2) and the last row is a total.
 _RUBRIC_ROWS = [
     ("Widget class", "Fields, private", "10"),
     (None, "No-arg constructor", "6"),
@@ -329,14 +329,42 @@ class TestPageMarkdownCompletenessGuard:
         assert "int x = 5;" in out
         assert fake.calls[1] == {"pages": [0], "ignore_graphics": True}
 
-    def test_still_incomplete_falls_back_to_raw_page_text(self):
+    def test_still_incomplete_falls_back_to_raw_page_text(self, caplog):
+        import logging
+
         from cqc_cpcc.utilities.pdf_utils import _page_markdown
 
         fake = _FakeP4LLM("Intro text", "Intro text\nPoints 10")
 
-        out = _page_markdown(_FakeDoc(self.RAW), 0, fake)
+        with caplog.at_level(logging.WARNING):
+            out = _page_markdown(_FakeDoc(self.RAW), 0, fake)
 
         assert out == self.RAW
+        assert "still dropped" in caplog.text
+        assert "page 1" in caplog.text
+        assert "int x = 5;" not in caplog.text  # page text is never logged
+
+    def test_real_pymupdf4llm_accepts_ignore_graphics_and_keeps_code(self, tmp_path):
+        """The fakes above accept any kwargs; this pins the real 0.3.x signature."""
+        pymupdf = pytest.importorskip("pymupdf")
+        pymupdf4llm = pytest.importorskip("pymupdf4llm")
+
+        doc = pymupdf.open()
+        page = doc.new_page()
+        page.insert_text((50, 60), "Sample code listing", fontsize=12)
+        shape = page.new_shape()
+        shape.draw_rect(pymupdf.Rect(40, 80, 400, 190))
+        shape.finish(width=1)
+        shape.commit()
+        code = ["int my_var = 5;", "print(my_var);", "return my_var;"]
+        for i, line in enumerate(code):
+            page.insert_text((50, 100 + 16 * i), line, fontsize=10, fontname="cour")
+
+        markdown = pymupdf4llm.to_markdown(doc, pages=[0], ignore_graphics=True)
+
+        for line in code:
+            assert line in markdown
+        doc.close()
 
 
 @pytest.mark.unit

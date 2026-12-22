@@ -148,16 +148,24 @@ def _page_markdown(doc, page_num: int, pymupdf4llm) -> str:
     """
     raw = doc[page_num].get_text()
     markdown = pymupdf4llm.to_markdown(doc, pages=[page_num])
-    if sum((_words(raw) - _words(markdown)).values()) < _MAX_MISSING_WORDS:
+    missing = sum((_words(raw) - _words(markdown)).values())
+    if missing < _MAX_MISSING_WORDS:
         return markdown
 
+    # Log only the page number and a count, never page text (student work).
     logger.warning(
-        f"pymupdf4llm dropped text on PDF page {page_num + 1}; "
+        f"pymupdf4llm dropped {missing} words on PDF page {page_num + 1}; "
         "re-converting without graphics analysis"
     )
     markdown = pymupdf4llm.to_markdown(doc, pages=[page_num], ignore_graphics=True)
-    if sum((_words(raw) - _words(markdown)).values()) < _MAX_MISSING_WORDS:
+    missing = sum((_words(raw) - _words(markdown)).values())
+    if missing < _MAX_MISSING_WORDS:
         return markdown
+
+    logger.warning(
+        f"pymupdf4llm still dropped {missing} words on PDF page {page_num + 1}; "
+        "using the page's raw text (tables on this page are not formatted)"
+    )
     return raw
 
 
