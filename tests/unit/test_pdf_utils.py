@@ -217,7 +217,8 @@ def _table_rows(markdown: str) -> list[list[str]]:
     rows = []
     for line in markdown.splitlines():
         if line.startswith("|") and not line.startswith("|---"):
-            rows.append([c.replace("**", "").strip() for c in line.strip("|").split("|")])
+            cells = line.strip("|").split("|")
+            rows.append([c.replace("**", "").strip() for c in cells])
     return rows
 
 
@@ -306,7 +307,9 @@ class TestPageMarkdownCompletenessGuard:
     def test_complete_page_is_kept_after_one_pass(self):
         from cqc_cpcc.utilities.pdf_utils import _page_markdown
 
-        fake = _FakeP4LLM("Intro text\n\n```\nint x = 5;\nprint(x)\nreturn x\n```\nPoints 10")
+        fake = _FakeP4LLM(
+            "Intro text\n\n```\nint x = 5;\nprint(x)\nreturn x\n```\nPoints 10"
+        )
 
         out = _page_markdown(_FakeDoc(self.RAW), 0, fake)
 
@@ -316,7 +319,10 @@ class TestPageMarkdownCompletenessGuard:
     def test_dropped_code_box_triggers_pass_without_graphics(self):
         from cqc_cpcc.utilities.pdf_utils import _page_markdown
 
-        fake = _FakeP4LLM("Intro text\nPoints 10", "Intro text\nint x = 5;\nprint(x)\nreturn x\nPoints 10")
+        fake = _FakeP4LLM(
+            "Intro text\nPoints 10",
+            "Intro text\nint x = 5;\nprint(x)\nreturn x\nPoints 10",
+        )
 
         out = _page_markdown(_FakeDoc(self.RAW), 0, fake)
 
