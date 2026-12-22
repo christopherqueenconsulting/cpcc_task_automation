@@ -7,17 +7,24 @@ to ensure clean text is extracted and sent to OpenAI API.
 """
 
 import os
+import re
+from collections import Counter
 
 from cqc_cpcc.utilities.logger import logger
+
+# A page whose markdown drops this many words or more (compared with the page's raw
+# text) is re-converted without graphics analysis. See _page_markdown.
+_MAX_MISSING_WORDS = 3
 
 
 def extract_text_from_pdf(file_path: str, method: str = "auto") -> str:
     """Extract text from a PDF file using the specified method.
-    
+
     Args:
         file_path: Path to the PDF file
-        method: Extraction method - "auto" (tries multiple), "pymupdf", or "pypdf"
-        
+        method: Extraction method - "auto" (tries multiple), "pymupdf4llm"
+            (markdown with tables), "pymupdf", or "pypdf"
+
     Returns:
         Extracted text as a string. Returns error message if extraction fails.
         
@@ -35,14 +42,16 @@ def extract_text_from_pdf(file_path: str, method: str = "auto") -> str:
 
     # Try extraction methods in order
     if method == "auto":
-        methods_to_try = ["pymupdf", "pypdf"]
+        methods_to_try = ["pymupdf4llm", "pymupdf", "pypdf"]
     else:
         methods_to_try = [method]
 
     last_error = None
     for extraction_method in methods_to_try:
         try:
-            if extraction_method == "pymupdf":
+            if extraction_method == "pymupdf4llm":
+                text = _extract_with_pymupdf4llm(file_path)
+            elif extraction_method == "pymupdf":
                 text = _extract_with_pymupdf(file_path)
             elif extraction_method == "pypdf":
                 text = _extract_with_pypdf(file_path)
@@ -82,6 +91,74 @@ Please manually review this PDF file for grading."""
 
     logger.error(f"All PDF extraction methods failed for {file_path}")
     return error_msg
+
+
+def _extract_with_pymupdf4llm(file_path: str) -> str:
+    """Extract markdown (headings, bold, lists, tables) using pymupdf4llm.
+
+    Tables come out as markdown tables with merged cells filled in on every row, so
+    a rubric's points stay on the right item. pymupdf4llm treats ruled boxes (code
+    samples) as graphics and can drop their text, so each page is checked against
+    the page's raw text; see _page_markdown.
+
+    Args:
+        file_path: Path to the PDF file
+
+    Returns:
+        Markdown text with the same page separators as the other methods
+
+    Raises:
+        ImportError: If pymupdf or pymupdf4llm is not installed
+        Exception: If extraction fails
+    """
+    try:
+        import pymupdf
+        import pymupdf4llm
+    except ImportError:
+        raise ImportError("pymupdf4llm library is required for PDF markdown extraction")
+
+    doc = pymupdf.open(file_path)
+    text_parts = []
+
+    try:
+        for page_num in range(len(doc)):
+            markdown = _page_markdown(doc, page_num, pymupdf4llm)
+            if markdown.strip():
+                if page_num > 0:
+                    text_parts.append(f"\n--- Page {page_num + 1} ---\n")
+                text_parts.append(markdown)
+    finally:
+        doc.close()
+
+    return "".join(text_parts)
+
+
+def _words(text: str) -> Counter:
+    """Count the words in text, ignoring markdown markers and punctuation."""
+    return Counter(re.findall(r"\w+", text))
+
+
+def _page_markdown(doc, page_num: int, pymupdf4llm) -> str:
+    """Convert one page to markdown without losing any of its words.
+
+    The default pass finds tables (merged cells filled in) but can drop the text of
+    ruled code boxes. When it drops words, redo the page with graphics analysis off:
+    nothing is dropped, but a table on that page becomes plain lines. If that still
+    loses words, use the page's raw text.
+    """
+    raw = doc[page_num].get_text()
+    markdown = pymupdf4llm.to_markdown(doc, pages=[page_num])
+    if sum((_words(raw) - _words(markdown)).values()) < _MAX_MISSING_WORDS:
+        return markdown
+
+    logger.warning(
+        f"pymupdf4llm dropped text on PDF page {page_num + 1}; "
+        "re-converting without graphics analysis"
+    )
+    markdown = pymupdf4llm.to_markdown(doc, pages=[page_num], ignore_graphics=True)
+    if sum((_words(raw) - _words(markdown)).values()) < _MAX_MISSING_WORDS:
+        return markdown
+    return raw
 
 
 def _extract_with_pymupdf(file_path: str) -> str:

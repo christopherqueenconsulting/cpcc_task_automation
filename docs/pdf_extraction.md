@@ -15,10 +15,11 @@ Previously, PDF files were read using basic text encoding (UTF-8, Latin-1, UTF-1
 ## Solution
 
 The `pdf_utils.py` module provides specialized PDF extraction using:
-1. **PyMuPDF (fitz)** - Primary extraction method (fast, reliable)
-2. **PyPDF** - Fallback extraction method
-3. **Binary data detection** - Validates extracted text is clean
-4. **Graceful error handling** - Returns error messages instead of crashing
+1. **pymupdf4llm** - Primary method: markdown with headings, bold, code blocks and tables. Merged table cells are filled in on every row, so a rubric's points stay on the right item. It can drop the text of ruled code boxes, so each page is compared with its raw text; a page that loses 3 or more words is converted again with `ignore_graphics=True` (a table on that page becomes plain lines), and if it still loses words the page's raw text is used.
+2. **PyMuPDF (fitz)** - Plain text fallback if pymupdf4llm raises or returns nothing
+3. **PyPDF** - Last fallback
+4. **Binary data detection** - Validates extracted text is clean
+5. **Graceful error handling** - Returns error messages instead of crashing
 
 ## Usage
 
@@ -36,9 +37,9 @@ print(text)
 
 ```python
 # Use specific extraction method
-text = extract_text_from_pdf("path/to/file.pdf", method="pymupdf")  # or "pypdf"
+text = extract_text_from_pdf("path/to/file.pdf", method="pymupdf4llm")  # or "pymupdf", "pypdf"
 
-# Auto (default) - tries pymupdf first, falls back to pypdf
+# Auto (default) - tries pymupdf4llm, then pymupdf, then pypdf
 text = extract_text_from_pdf("path/to/file.pdf", method="auto")
 ```
 
@@ -124,6 +125,7 @@ This creates sample PDFs and validates extraction quality.
 Added to `pyproject.toml`:
 - `pypdf = "^6"` - Pure Python PDF library
 - `pymupdf = "^1"` - Fast PDF processing library
+- `pymupdf4llm = "^0.3.4"` - PDF to markdown (AGPL-3.0 or Artifex commercial, same vendor and licence as pymupdf). Kept on 0.3.x on purpose: 1.x and 2.x require `pymupdf-layout` (proprietary licence, onnxruntime, about 200 MB) and collapse merged table cells.
 
 Install with:
 ```bash

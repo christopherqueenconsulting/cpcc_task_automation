@@ -164,6 +164,175 @@ class TestPdfExtraction:
         assert "Failed to extract text" in result or len(result) > 0
 
 
+# Synthetic rubric (no real exam or student data): category cells are merged
+# (PumpkinRow spans 3 rows, Demo 2) and the last row is a total.
+_RUBRIC_ROWS = [
+    ("Widget class", "Fields, private", "10"),
+    (None, "No-arg constructor", "6"),
+    (None, "toString matches samples", "20"),
+    ("Demo program", "Input validation", "12"),
+    (None, "Totals section", "14"),
+    ("Total", None, "62"),
+]
+
+
+@pytest.fixture
+def rubric_pdf(tmp_path: Path) -> Path:
+    """Create a PDF with a ruled grading table that has merged category cells."""
+    import pymupdf
+
+    pdf_path = tmp_path / "rubric.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 60), "Grading criteria (62 points)", fontsize=14)
+
+    x = [50, 170, 420, 500]  # category | item | points
+    top, row_h = 80, 24
+    n = len(_RUBRIC_ROWS)
+    shape = page.new_shape()
+    for col in x:  # vertical rules
+        shape.draw_line((col, top), (col, top + n * row_h))
+    for i in range(n + 1):  # item and points columns: a rule on every row
+        y = top + i * row_h
+        shape.draw_line((x[1], y), (x[3], y))
+    for i, (category, _, _) in enumerate(_RUBRIC_ROWS + [("end", None, None)]):
+        if category:  # category column: a rule only where a new category starts
+            y = top + i * row_h
+            shape.draw_line((x[0], y), (x[1], y))
+    shape.finish(width=1)
+    shape.commit()
+
+    for i, (category, item, points) in enumerate(_RUBRIC_ROWS):
+        y = top + i * row_h + 16
+        for col, value in zip(x, (category, item, points)):
+            if value:
+                page.insert_text((col + 4, y), value, fontsize=10)
+    doc.save(str(pdf_path))
+    doc.close()
+    return pdf_path
+
+
+def _table_rows(markdown: str) -> list[list[str]]:
+    """Return the cells of each markdown table row, markdown bold stripped."""
+    rows = []
+    for line in markdown.splitlines():
+        if line.startswith("|") and not line.startswith("|---"):
+            rows.append([c.replace("**", "").strip() for c in line.strip("|").split("|")])
+    return rows
+
+
+@pytest.mark.unit
+class TestPdfMarkdownTables:
+    """pymupdf4llm path: tables keep every row, merged cell and number."""
+
+    def test_merged_category_cells_are_filled_on_every_row(self, rubric_pdf):
+        from cqc_cpcc.utilities.pdf_utils import extract_text_from_pdf
+
+        text = extract_text_from_pdf(str(rubric_pdf), method="pymupdf4llm")
+        rows = _table_rows(text)
+
+        for category, item, points in [
+            ("Widget class", "Fields, private", "10"),
+            ("Widget class", "No-arg constructor", "6"),
+            ("Widget class", "toString matches samples", "20"),
+            ("Demo program", "Input validation", "12"),
+            ("Demo program", "Totals section", "14"),
+        ]:
+            assert [category, item, points] in rows, f"missing row for {item}"
+        assert any(row[0] == "Total" and row[-1] == "62" for row in rows)
+
+    def test_auto_method_uses_markdown_tables(self, rubric_pdf):
+        from cqc_cpcc.utilities.pdf_utils import extract_text_from_pdf
+
+        text = extract_text_from_pdf(str(rubric_pdf))
+
+        assert "|---|" in text
+        assert ["Demo program", "Input validation", "12"] in _table_rows(text)
+
+    def test_falls_back_to_pymupdf_when_pymupdf4llm_raises(
+        self, rubric_pdf, monkeypatch
+    ):
+        from cqc_cpcc.utilities import pdf_utils
+
+        def boom(_path):
+            raise RuntimeError("pymupdf4llm failed")
+
+        monkeypatch.setattr(pdf_utils, "_extract_with_pymupdf4llm", boom)
+
+        text = pdf_utils.extract_text_from_pdf(str(rubric_pdf))
+
+        assert "Grading criteria (62 points)" in text
+        assert "Input validation" in text
+        assert "|---|" not in text  # plain text from the old extractor
+
+    def test_multipage_keeps_page_separators(self, multipage_pdf):
+        from cqc_cpcc.utilities.pdf_utils import extract_text_from_pdf
+
+        text = extract_text_from_pdf(str(multipage_pdf), method="pymupdf4llm")
+
+        assert "--- Page 2 ---" in text
+        assert "Page 3 content" in text
+
+
+class _FakeDoc:
+    def __init__(self, raw: str):
+        self._raw = raw
+
+    def __getitem__(self, _index):
+        return self
+
+    def get_text(self):
+        return self._raw
+
+
+class _FakeP4LLM:
+    """Stands in for pymupdf4llm: one answer per call, records the kwargs."""
+
+    def __init__(self, *answers: str):
+        self.answers = list(answers)
+        self.calls: list[dict] = []
+
+    def to_markdown(self, _doc, **kwargs):
+        self.calls.append(kwargs)
+        return self.answers.pop(0)
+
+
+@pytest.mark.unit
+class TestPageMarkdownCompletenessGuard:
+    """A page that loses words is re-converted so no text (a code box) is dropped."""
+
+    RAW = "Intro text\nint x = 5;\nprint(x)\nreturn x\nPoints 10"
+
+    def test_complete_page_is_kept_after_one_pass(self):
+        from cqc_cpcc.utilities.pdf_utils import _page_markdown
+
+        fake = _FakeP4LLM("Intro text\n\n```\nint x = 5;\nprint(x)\nreturn x\n```\nPoints 10")
+
+        out = _page_markdown(_FakeDoc(self.RAW), 0, fake)
+
+        assert "return x" in out
+        assert len(fake.calls) == 1
+
+    def test_dropped_code_box_triggers_pass_without_graphics(self):
+        from cqc_cpcc.utilities.pdf_utils import _page_markdown
+
+        fake = _FakeP4LLM("Intro text\nPoints 10", "Intro text\nint x = 5;\nprint(x)\nreturn x\nPoints 10")
+
+        out = _page_markdown(_FakeDoc(self.RAW), 0, fake)
+
+        assert "int x = 5;" in out
+        assert fake.calls[1] == {"pages": [0], "ignore_graphics": True}
+
+    def test_still_incomplete_falls_back_to_raw_page_text(self):
+        from cqc_cpcc.utilities.pdf_utils import _page_markdown
+
+        fake = _FakeP4LLM("Intro text", "Intro text\nPoints 10")
+
+        out = _page_markdown(_FakeDoc(self.RAW), 0, fake)
+
+        assert out == self.RAW
+
+
 @pytest.mark.unit
 class TestBinaryDataDetection:
     """Tests for binary data detection in text."""

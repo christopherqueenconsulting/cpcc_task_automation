@@ -39,6 +39,7 @@ xlrd = "^2"
 pypdf = ">=6,<8"
 pymupdf = "^1"
 posthog = {version = ">=7,<9", optional = true}
+pymupdf4llm = "^0.3.4"
 
 
 
