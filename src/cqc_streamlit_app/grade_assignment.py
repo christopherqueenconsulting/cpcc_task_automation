@@ -2975,13 +2975,38 @@ def _render_instructions_source() -> tuple:
             key_prefix="rubric_exam_",
             allow_url=True,
         )
-        convert = st.checkbox("Convert to Markdown", True, key="convert_rubric_exam_instruction_to_markdown")
+        # HTML goes to the model as-is in an ```html fence: the markdown converter loses
+        # table cells that span rows (the category column), so the grading criteria shift.
+        is_html = bool(instructions_file_path) and \
+            os.path.splitext(instructions_file_path)[1].lower() in _HTML_EXTENSIONS
+        convert = st.checkbox(
+            "Convert to Markdown", True, key="convert_rubric_exam_instruction_to_markdown",
+            disabled=is_html,
+            help="Not used for .html files: the HTML is sent to the model as written, "
+                 "in an html code block.",
+        )
         if instructions_file_path:
-            instructions = read_file(instructions_file_path, convert)
+            if is_html:
+                raw_html = _read_html_text(instructions_file_path)
+                instructions = wrap_code_in_markdown_backticks(raw_html, "html")
+            else:
+                raw_html = None
+                instructions = read_file(instructions_file_path, convert)
             source_id = f"file:{_orig_file_name}:{instructions}"
             with st.expander("Preview instructions", icon=":material/description:"):
-                st.markdown(instructions, unsafe_allow_html=True)  # instructor's own document
+                if raw_html is not None:
+                    st.html(raw_html)  # rendered as the instructor wrote it; scripts are stripped
+                else:
+                    st.markdown(instructions, unsafe_allow_html=True)  # instructor's own document
     return instructions, source_id
+
+
+_HTML_EXTENSIONS = (".html", ".htm")
+
+
+def _read_html_text(path: str) -> str:
+    with open(path, mode="r", encoding="utf-8", errors="replace") as f:
+        return f.read()
 
 
 def _render_submissions_source() -> list:

@@ -1,5 +1,7 @@
+import copy
 import os
 import os.path
+import re
 import tempfile
 import threading
 import time
@@ -312,7 +314,67 @@ def convert_tables_to_json_in_tmp_file(doc: Document) -> str:
 
 
 @lru_cache(maxsize=None)
+def _span_count(cell, attr: str) -> int:
+    """A cell's rowspan/colspan as an int >= 1 (bad or missing values mean 1)."""
+    try:
+        return max(1, int(str(cell.get(attr, 1)).strip()))
+    except ValueError:
+        return 1
+
+
+def _expand_table_spans(soup: BeautifulSoup) -> None:
+    """Rewrite every table in place so each row has one cell per column.
+
+    markdownify drops the cells a ``rowspan`` covers, so later rows shift left: the
+    "Points" value lands under "Item" and the category is missing. A cell that spans
+    rows or columns is copied into each position it covers, so every row stands alone
+    (the category is repeated on each of its rows) and the model never has to infer it.
+    """
+    for table in soup.find_all("table"):
+        pending: dict[int, tuple] = {}  # column index -> (cell, rows still to fill)
+        for tr in table.find_all("tr"):
+            if tr.find_parent("table") is not table:
+                continue  # a nested table's rows are handled by its own pass
+            cells = tr.find_all(["td", "th"], recursive=False)
+            new_row: list = []
+            col = 0
+
+            def fill_pending() -> None:
+                nonlocal col
+                while col in pending:
+                    src, left = pending[col]
+                    new_row.append(copy.copy(src))
+                    if left <= 1:
+                        del pending[col]
+                    else:
+                        pending[col] = (src, left - 1)
+                    col += 1
+
+            for cell in cells:
+                fill_pending()
+                rowspan, colspan = _span_count(cell, "rowspan"), _span_count(cell, "colspan")
+                for attr in ("rowspan", "colspan"):
+                    cell.attrs.pop(attr, None)
+                for offset in range(colspan):
+                    new_row.append(cell if offset == 0 else copy.copy(cell))
+                    if rowspan > 1:
+                        pending[col + offset] = (cell, rowspan - 1)
+                col += colspan
+            fill_pending()  # trailing columns still covered by a rowspan from above
+
+            for old in cells:
+                old.extract()
+            for cell in new_row:
+                tr.append(cell)
+
+
 def convert_content_to_markdown(content: str) -> str:
+    """HTML to markdown. Tables with rowspan/colspan are flattened first (see
+    ``_expand_table_spans``) so no cell ends up under the wrong header."""
+    if re.search(r"<table\b", content, re.IGNORECASE) and re.search(r"(?:row|col)span", content, re.IGNORECASE):
+        soup = BeautifulSoup(content, "html.parser")
+        _expand_table_spans(soup)
+        content = str(soup)
     return md(content)
 
 
