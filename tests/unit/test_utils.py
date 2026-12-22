@@ -90,6 +90,103 @@ class TestReadFileMarkdownDecoding:
 
 
 @pytest.mark.unit
+class TestMarkdownTableSpans:
+    """rowspan/colspan cells are repeated so every markdown row has all its columns."""
+
+    def _md(self, html):
+        from cqc_cpcc.utilities.utils import convert_content_to_markdown
+        return convert_content_to_markdown(html)
+
+    def test_rowspan_category_repeated_on_each_row(self):
+        out = self._md(
+            '<table><thead><tr><th>Category</th><th>Item</th><th>Points</th></tr></thead><tbody>'
+            '<tr><td rowspan="3">PumpkinRow class</td><td>Fields</td><td>10</td></tr>'
+            '<tr><td>No-arg constructor</td><td>6</td></tr>'
+            '<tr><td>toString</td><td>20</td></tr>'
+            '<tr><td rowspan="2">Demo program</td><td>Row count</td><td>12</td></tr>'
+            '<tr><td>Loop</td><td>14</td></tr>'
+            '<tr><td>Total</td><td></td><td>200</td></tr></tbody></table>'
+        )
+        assert "| PumpkinRow class | Fields | 10 |" in out
+        assert "| PumpkinRow class | No-arg constructor | 6 |" in out
+        assert "| PumpkinRow class | toString | 20 |" in out
+        assert "| Demo program | Row count | 12 |" in out
+        assert "| Demo program | Loop | 14 |" in out
+        assert "| Total |  | 200 |" in out
+
+    def test_colspan_cell_fills_every_column_it_covers(self):
+        out = self._md(
+            '<table><tr><th>A</th><th>B</th><th>C</th></tr>'
+            '<tr><td colspan="2">wide</td><td>x</td></tr></table>'
+        )
+        assert "| wide | wide | x |" in out
+
+    def test_rowspan_in_last_column_and_ragged_rows(self):
+        out = self._md(
+            '<table><tr><th>A</th><th>B</th></tr>'
+            '<tr><td>1</td><td rowspan="2">shared</td></tr>'
+            '<tr><td>2</td></tr></table>'
+        )
+        assert "| 1 | shared |" in out
+        assert "| 2 | shared |" in out
+
+    def test_bad_span_value_and_plain_table_unchanged(self):
+        out = self._md('<table><tr><th>A</th><th>B</th></tr><tr><td rowspan="x">1</td><td>2</td></tr></table>')
+        assert "| 1 | 2 |" in out
+
+    def test_cache_stays_on_the_converter_not_the_span_helper(self):
+        from cqc_cpcc.utilities import utils
+        assert hasattr(utils.convert_content_to_markdown, "cache_info")
+        assert not hasattr(utils._span_count, "cache_info")
+
+    def test_huge_span_values_are_clamped_and_fast(self):
+        import time
+        start = time.monotonic()
+        out = self._md(
+            '<table><tr><th>A</th><th>B</th></tr>'
+            '<tr><td colspan="999999999">x</td></tr>'
+            '<tr><td rowspan="999999999">y</td><td>z</td></tr></table>'
+        )
+        assert time.monotonic() - start < 5
+        assert out.count("x") <= 1000
+
+    def test_table_over_the_size_budget_is_left_unexpanded(self, monkeypatch):
+        from cqc_cpcc.utilities import utils
+        monkeypatch.setattr(utils, "_MAX_EXPANDED_CHARS", 50)
+        out = utils.convert_content_to_markdown.__wrapped__(
+            '<table><tr><th>A</th><th>B</th></tr><tr><td colspan="2">wide</td></tr></table>'
+        )
+        assert "wide" in out
+        assert out.count("wide") == 1  # not copied into the second column
+
+    def test_nested_table_spans_are_expanded_inside_copied_cells(self):
+        out = self._md(
+            '<table><tr><th>A</th><th>B</th></tr>'
+            '<tr><td rowspan="2"><table><tr><td colspan="2">inner</td></tr></table></td><td>1</td></tr>'
+            '<tr><td>2</td></tr></table>'
+        )
+        assert "colspan" not in out
+        assert out.count("inner") >= 4  # two rows, each with the inner cell in both columns
+
+    def test_docx_merged_cells_convert_correctly(self):
+        import docx
+        d = docx.Document()
+        t = d.add_table(rows=3, cols=2)
+        t.cell(0, 0).text, t.cell(0, 1).text = "Category", "Item"
+        t.cell(1, 0).text, t.cell(1, 1).text = "Class", "Fields"
+        t.cell(2, 1).text = "Constructor"
+        t.cell(1, 0).merge(t.cell(2, 0))
+        path = _write_tmp(b"", ".docx", binary=True)
+        d.save(path)
+        try:
+            out = read_file(path, True)
+        finally:
+            os.remove(path)
+        assert "| Class | Fields |" in out
+        assert "| Class | Constructor |" in out
+
+
+@pytest.mark.unit
 def test_read_file_docx_preserves_paragraphs_then_json_tables():
     import docx
 

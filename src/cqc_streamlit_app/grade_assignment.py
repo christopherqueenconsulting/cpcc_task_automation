@@ -69,6 +69,7 @@ from cqc_cpcc.utilities.AI import posthog_telemetry as telemetry
 from cqc_cpcc.utilities.utils import (
     dict_to_markdown_table,
     extract_and_read_zip,
+    minimize_html_for_model,
     read_file,
     wrap_code_in_markdown_backticks,
 )
@@ -2975,13 +2976,50 @@ def _render_instructions_source() -> tuple:
             key_prefix="rubric_exam_",
             allow_url=True,
         )
-        convert = st.checkbox("Convert to Markdown", True, key="convert_rubric_exam_instruction_to_markdown")
+        # HTML goes to the model as-is in an ```html fence: the markdown converter loses
+        # table cells that span rows (the category column), so the grading criteria shift.
+        is_html = bool(instructions_file_path) and \
+            os.path.splitext(instructions_file_path)[1].lower() in _HTML_EXTENSIONS
+        convert = st.checkbox(
+            "Convert to Markdown", True, key="convert_rubric_exam_instruction_to_markdown",
+            disabled=is_html,
+            help="Not used for .html files: the HTML is sent to the model in an html code "
+                 "block, without comments, scripts, styles or data attributes.",
+        )
         if instructions_file_path:
-            instructions = read_file(instructions_file_path, convert)
+            if is_html:
+                try:
+                    # Comments, scripts, styles, meta and data-* attributes are removed
+                    # first: a saved web page can carry ids and names there.
+                    raw_html = minimize_html_for_model(_read_html_text(instructions_file_path))
+                except ValueError as exc:
+                    st.error(str(exc))
+                    return "", ""
+                instructions = wrap_code_in_markdown_backticks(raw_html, "html")
+            else:
+                raw_html = None
+                instructions = read_file(instructions_file_path, convert)
             source_id = f"file:{_orig_file_name}:{instructions}"
             with st.expander("Preview instructions", icon=":material/description:"):
-                st.markdown(instructions, unsafe_allow_html=True)  # instructor's own document
+                if raw_html is not None:
+                    st.html(raw_html)  # the same cleaned HTML the model receives
+                else:
+                    st.markdown(instructions, unsafe_allow_html=True)  # instructor's own document
     return instructions, source_id
+
+
+_HTML_EXTENSIONS = (".html", ".htm")
+
+
+def _read_html_text(path: str) -> str:
+    """Raw text of an uploaded .html file. Uploads and URL downloads are saved in the
+    system temp dir, so anything resolving outside it is refused."""
+    temp_root = os.path.realpath(tempfile.gettempdir())
+    resolved = os.path.realpath(path)
+    if not resolved.startswith(temp_root + os.sep):
+        raise ValueError("Instructions file is outside the upload folder.")
+    with open(resolved, mode="r", encoding="utf-8", errors="replace") as f:
+        return f.read()
 
 
 def _render_submissions_source() -> list:
