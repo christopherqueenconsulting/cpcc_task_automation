@@ -3005,7 +3005,13 @@ _HTML_EXTENSIONS = (".html", ".htm")
 
 
 def _read_html_text(path: str) -> str:
-    with open(path, mode="r", encoding="utf-8", errors="replace") as f:
+    """Raw text of an uploaded .html file. Uploads and URL downloads are saved in the
+    system temp dir, so anything resolving outside it is refused."""
+    temp_root = os.path.realpath(tempfile.gettempdir())
+    resolved = os.path.realpath(path)
+    if not resolved.startswith(temp_root + os.sep):
+        raise ValueError("Instructions file is outside the upload folder.")
+    with open(resolved, mode="r", encoding="utf-8", errors="replace") as f:
         return f.read()
 
 
