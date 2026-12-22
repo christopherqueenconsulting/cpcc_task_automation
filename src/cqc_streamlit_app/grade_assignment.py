@@ -69,6 +69,7 @@ from cqc_cpcc.utilities.AI import posthog_telemetry as telemetry
 from cqc_cpcc.utilities.utils import (
     dict_to_markdown_table,
     extract_and_read_zip,
+    minimize_html_for_model,
     read_file,
     wrap_code_in_markdown_backticks,
 )
@@ -2982,12 +2983,18 @@ def _render_instructions_source() -> tuple:
         convert = st.checkbox(
             "Convert to Markdown", True, key="convert_rubric_exam_instruction_to_markdown",
             disabled=is_html,
-            help="Not used for .html files: the HTML is sent to the model as written, "
-                 "in an html code block.",
+            help="Not used for .html files: the HTML is sent to the model in an html code "
+                 "block, without comments, scripts, styles or data attributes.",
         )
         if instructions_file_path:
             if is_html:
-                raw_html = _read_html_text(instructions_file_path)
+                try:
+                    # Comments, scripts, styles, meta and data-* attributes are removed
+                    # first: a saved web page can carry ids and names there.
+                    raw_html = minimize_html_for_model(_read_html_text(instructions_file_path))
+                except ValueError as exc:
+                    st.error(str(exc))
+                    return "", ""
                 instructions = wrap_code_in_markdown_backticks(raw_html, "html")
             else:
                 raw_html = None
@@ -2995,7 +3002,7 @@ def _render_instructions_source() -> tuple:
             source_id = f"file:{_orig_file_name}:{instructions}"
             with st.expander("Preview instructions", icon=":material/description:"):
                 if raw_html is not None:
-                    st.html(raw_html)  # rendered as the instructor wrote it; scripts are stripped
+                    st.html(raw_html)  # the same cleaned HTML the model receives
                 else:
                     st.markdown(instructions, unsafe_allow_html=True)  # instructor's own document
     return instructions, source_id

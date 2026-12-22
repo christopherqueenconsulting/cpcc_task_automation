@@ -17,7 +17,7 @@ import docx2txt
 import mammoth
 # import markdownify
 import pandas as pd
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Comment
 from cqc_cpcc.utilities.date import get_datetime
 from cqc_cpcc.utilities.env_constants import IS_GITHUB_ACTION
 from cqc_cpcc.utilities.logger import logger
@@ -313,13 +313,31 @@ def convert_tables_to_json_in_tmp_file(doc: Document) -> str:
     return temp_file.name
 
 
-@lru_cache(maxsize=None)
+# The HTML spec clamps colspan to 1000 and rowspan to 65534. A table whose expanded
+# size would pass _MAX_EXPANDED_CHARS is left as it came (a crafted span must not be
+# able to exhaust memory in the shared app process).
+_MAX_COLSPAN = 1000
+_MAX_ROWSPAN = 65534
+_MAX_EXPANDED_CHARS = 2_000_000
+
+
 def _span_count(cell, attr: str) -> int:
-    """A cell's rowspan/colspan as an int >= 1 (bad or missing values mean 1)."""
+    """A cell's rowspan/colspan as an int in 1..the HTML limit (bad or missing values mean 1)."""
+    limit = _MAX_ROWSPAN if attr == "rowspan" else _MAX_COLSPAN
     try:
-        return max(1, int(str(cell.get(attr, 1)).strip()))
+        value = int(str(cell.get(attr, 1)).strip())
     except ValueError:
         return 1
+    return min(max(1, value), limit)
+
+
+def _expanded_size(table) -> int:
+    """Characters the table would hold once every spanning cell is copied into place."""
+    return sum(
+        len(str(cell)) * _span_count(cell, "rowspan") * _span_count(cell, "colspan")
+        for cell in table.find_all(["td", "th"])
+        if cell.find_parent("table") is table
+    )
 
 
 def _expand_table_spans(soup: BeautifulSoup) -> None:
@@ -330,7 +348,12 @@ def _expand_table_spans(soup: BeautifulSoup) -> None:
     rows or columns is copied into each position it covers, so every row stands alone
     (the category is repeated on each of its rows) and the model never has to infer it.
     """
-    for table in soup.find_all("table"):
+    # Innermost tables first, so a copied cell that holds a nested table copies the
+    # already-expanded one.
+    for table in reversed(soup.find_all("table")):
+        if _expanded_size(table) > _MAX_EXPANDED_CHARS:
+            logger.warning("Table spans would expand past %d characters; table left as is.", _MAX_EXPANDED_CHARS)
+            continue
         pending: dict[int, tuple] = {}  # column index -> (cell, rows still to fill)
         for tr in table.find_all("tr"):
             if tr.find_parent("table") is not table:
@@ -368,6 +391,31 @@ def _expand_table_spans(soup: BeautifulSoup) -> None:
                 tr.append(cell)
 
 
+_DROPPED_HTML_TAGS = ("head", "script", "style", "noscript", "meta", "link", "iframe", "object", "embed", "svg")
+
+
+def minimize_html_for_model(html: str) -> str:
+    """Instructions HTML with what a reader never sees removed, before it is sent to a model.
+
+    Drops comments, ``head``, script/style bodies, meta/link, embeds, ``data-*``
+    attributes and ``data:`` URIs (a saved web page can hold ids, names and base64
+    payloads there). Visible text, tables and their ``rowspan``/``colspan`` stay.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    for node in soup.find_all(string=lambda s: isinstance(s, Comment)):
+        node.extract()
+    for tag in soup.find_all(_DROPPED_HTML_TAGS):
+        tag.decompose()
+    for tag in soup.find_all(True):
+        for attr in list(tag.attrs):
+            value = tag.attrs[attr]
+            text = value if isinstance(value, str) else " ".join(value)
+            if attr.lower().startswith("data-") or text.strip().lower().startswith("data:"):
+                del tag.attrs[attr]
+    return str(soup)
+
+
+@lru_cache(maxsize=None)
 def convert_content_to_markdown(content: str) -> str:
     """HTML to markdown. Tables with rowspan/colspan are flattened first (see
     ``_expand_table_spans``) so no cell ends up under the wrong header."""

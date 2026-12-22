@@ -59,3 +59,30 @@ def test_markdown_file_keeps_convert_checkbox_enabled(monkeypatch, tmp_path) -> 
     assert instructions.strip() == "# Exam\n- a"
     assert not at.checkbox(key="convert_rubric_exam_instruction_to_markdown").disabled
     assert len(at.get("html")) == 0
+
+
+@pytest.mark.unit
+def test_html_is_minimized_before_it_reaches_the_model(monkeypatch, tmp_path) -> None:
+    marker = "sample.user@example.edu"
+    body = (
+        f"<html><head><meta name='author' content='{marker}'><title>t</title></head><body>"
+        f"<!-- {marker} --><script>var u='{marker}'</script><style>.a{{color:red}}</style>"
+        f"<img src='data:image/png;base64,{marker}'><p data-user='{marker}'>Keep this text</p>"
+        + _TABLE + "</body></html>"
+    )
+    at = _run(monkeypatch, tmp_path, "saved_page.html", body)
+    instructions, source_id = at.session_state["instructions_out"]
+    assert marker not in instructions and marker not in source_id
+    assert "Keep this text" in instructions
+    assert 'rowspan="2"' in instructions and "PumpkinRow class" in instructions
+
+
+@pytest.mark.unit
+def test_html_outside_the_temp_dir_is_refused(monkeypatch, tmp_path) -> None:
+    import cqc_streamlit_app.grade_assignment as ga
+
+    outside = tmp_path / "outside.html"
+    outside.write_text("<p>x</p>", encoding="utf-8")
+    monkeypatch.setattr(ga.tempfile, "gettempdir", lambda: str(tmp_path / "somewhere_else"))
+    with pytest.raises(ValueError):
+        ga._read_html_text(str(outside))
