@@ -2509,22 +2509,14 @@ files = [
 
 [[package]]
 name = "pymupdf4llm"
-version = "0.3.4"
-description = "PyMuPDF Utilities for LLM/RAG"
+version = "2.0"
+description = ""
 optional = false
-python-versions = ">=3.10"
+python-versions = "*"
 groups = ["main"]
 files = [
-    {file = "pymupdf4llm-0.3.4-py3-none-any.whl", hash = "sha256:0517492f82af978541162ade20fc54649cdca52acd478e33b97cb6171d69956f"},
-    {file = "pymupdf4llm-0.3.4.tar.gz", hash = "sha256:48d396a5fb3c14351493c7f1dd25b2a843efdbdc4526e489ee100643a2cebec1"},
+    {file = "pymupdf4llm-2.0-py3-none-any.whl", hash = "sha256:43d4b4a2d0bf8b9b4d7f21a48875ef0016018dbad6677ef6b01ef2b0f6e392dd"},
 ]
-
-[package.dependencies]
-pymupdf = ">=1.27.1"
-tabulate = "*"
-
-[package.extras]
-layout = ["pymupdf-layout (>=1.27.1)"]
 
 [[package]]
 name = "pypdf"
@@ -3347,21 +3339,6 @@ files = [
 
 [package.dependencies]
 pytest = ">=8.0.0"
-
-[[package]]
-name = "tabulate"
-version = "0.10.0"
-description = "Pretty-print tabular data"
-optional = false
-python-versions = ">=3.10"
-groups = ["main"]
-files = [
-    {file = "tabulate-0.10.0-py3-none-any.whl", hash = "sha256:f0b0622e567335c8fabaaa659f1b33bcb6ddfe2e496071b743aa113f8774f2d3"},
-    {file = "tabulate-0.10.0.tar.gz", hash = "sha256:e2cfde8f79420f6deeffdeda9aaec3b6bc5abce947655d17ac662b126e48a60d"},
-]
-
-[package.extras]
-widechars = ["wcwidth"]
 
 [[package]]
 name = "tenacity"
@@ -4273,4 +4250,4 @@ telemetry = ["posthog"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4.0"
-content-hash = "390a54722a11759df70cd376bba9f2832defc6eb4f2296c648bbb6263eaec0e1"
+content-hash = "ac99dafbd56bef5cc984ef277634ed83c08cedec4d0433f63910d0abca4647ed"
